@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SnowLine</title>
+<meta name="description" content="Ski forecasts by elevation and trip picks for your pass.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SnowLine">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131e29" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a single phone-first column; the mountain is read top-down as summit / mid / base rows, days run left to right. */
+:root {
+  --bg: #eef3f7; --surface: #ffffff; --surface-2: #f6f9fb; --ink: #13202c; --muted: #586a7c; --line: #d5dee6;
+  --accent: #1b5bd0; --accent-ink: #ffffff;
+  --good: #137a3b; --warn: #a85a00; --bad: #b42318;
+  --s0: transparent; --s1: #dfeeff; --s2: #b4d3ff; --s3: #6aa4f6; --s4: #2f66d0; --s5: #1a3a8c;
+  --s1-fg: #13202c; --s2-fg: #13202c; --s3-fg: #0b1a33; --s4-fg: #ffffff; --s5-fg: #ffffff;
+  --fz: #d9480f; --fz-band: rgba(217, 72, 15, 0.14);
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0b131b; --surface: #131e29; --surface-2: #182533; --ink: #e4ecf3; --muted: #93a5b7; --line: #243445;
+  --accent: #74a9ff; --accent-ink: #0b131b; --good: #4ccb7f; --warn: #f0a640; --bad: #ff7b6e;
+  --s1: #15304f; --s2: #1d4777; --s3: #2a67b8; --s4: #4f90f2; --s5: #9cc2ff;
+  --s1-fg: #e4ecf3; --s2-fg: #e4ecf3; --s3-fg: #ffffff; --s4-fg: #0b131b; --s5-fg: #0b131b;
+  --fz: #ff8a4c; --fz-band: rgba(255, 138, 76, 0.16); color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0b131b; --surface: #131e29; --surface-2: #182533; --ink: #e4ecf3; --muted: #93a5b7; --line: #243445;
+  --accent: #74a9ff; --accent-ink: #0b131b; --good: #4ccb7f; --warn: #f0a640; --bad: #ff7b6e;
+  --s1: #15304f; --s2: #1d4777; --s3: #2a67b8; --s4: #4f90f2; --s5: #9cc2ff;
+  --s1-fg: #e4ecf3; --s2-fg: #e4ecf3; --s3-fg: #ffffff; --s4-fg: #0b131b; --s5-fg: #0b131b;
+  --fz: #ff8a4c; --fz-band: rgba(255, 138, 76, 0.16); color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 0 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 980px; margin: 0 auto; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.brand { font-family: var(--display); font-weight: 700; font-size: 26px; letter-spacing: 0.02em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; margin: 0; }
+.brand svg { width: 26px; height: 22px; }
+.status { font-size: 12px; color: var(--muted); margin-left: auto; text-align: right; }
+.status .busy { color: var(--accent); font-weight: 600; }
+.status .fail { color: var(--warn); font-weight: 600; }
+button.refresh { padding: 4px 10px; font-size: 12px; }
+nav.tabs { display: flex; gap: 4px; width: 100%; overflow-x: auto; }
+nav.tabs a { text-decoration: none; color: var(--muted); font-weight: 600; font-size: 14px; padding: 8px 12px; border-radius: 8px; white-space: nowrap; }
+nav.tabs a[aria-current="page"] { background: var(--ink); color: var(--surface); }
+nav.tabs a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, .rlist a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+h2.view-title { font-family: var(--display); font-weight: 700; font-size: 32px; line-height: 1.05; margin: 22px 0 4px; text-wrap: balance; letter-spacing: 0.01em; }
+.sub { color: var(--muted); margin: 0 0 16px; max-width: 65ch; }
+.label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+.banner { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: var(--r); padding: 12px 14px; margin-top: 16px; }
+.banner p { margin: 0; flex: 1 1 260px; min-width: 0; }
+
+button, .btn { font: inherit; font-weight: 600; font-size: 14px; border-radius: 8px; padding: 8px 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:disabled { opacity: 0.6; cursor: default; }
+
+.tripbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+input, select { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); min-width: 0; width: 100%; }
+input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-height: 40px; text-align: left; max-width: 100%; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+input[type="range"] { padding: 0; accent-color: var(--accent); }
+input[type="checkbox"] { width: auto; accent-color: var(--accent); }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.amen { grid-column: 1 / -1; border: 0; border-top: 1px solid var(--line); margin: 0; padding: 10px 0 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.amen legend { font-size: 12px; font-weight: 600; color: var(--muted); padding: 0; float: left; width: 100%; margin-bottom: 4px; }
+.amen-note { font-size: 12px; color: var(--muted); margin: 0; }
+.slider-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+
+.alerts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.alert { background: var(--s5); color: var(--s5-fg); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; text-decoration: none; }
+
+.picks { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.pick { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; }
+.pick .rank { font-family: var(--display); font-weight: 700; font-size: 30px; line-height: 1; color: var(--muted); }
+.pick.first .rank { color: var(--accent); }
+.pick h3 { margin: 0; font-size: 18px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.pick h3 a { color: inherit; text-decoration: none; }
+.pick h3 a:hover { text-decoration: underline; }
+.pick .where { font-size: 13px; color: var(--muted); font-weight: 500; }
+.pick .total { text-align: right; }
+.pick .total b { font-family: var(--display); font-size: 28px; line-height: 1; display: block; }
+.pick .total span { font-size: 12px; color: var(--muted); }
+.pick .body { grid-column: 2 / 4; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
+.stats b { font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); white-space: nowrap; }
+.chip.good { color: var(--good); border-color: currentColor; background: transparent; }
+.chip.warn { color: var(--warn); border-color: currentColor; background: transparent; }
+.chip.bad { color: var(--bad); border-color: currentColor; background: transparent; }
+.chip.pass { text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
+.costs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px 14px; font-size: 13px; border-top: 1px solid var(--line); padding-top: 8px; }
+.costs div span { display: block; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.links a { color: var(--accent); font-weight: 600; }
+.scorebar { height: 6px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; width: 120px; display: inline-block; vertical-align: middle; }
+.scorebar i { display: block; height: 100%; background: var(--accent); }
+.more { margin-top: 12px; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; border-radius: 0; padding: 7px 12px; background: transparent; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.filters input { max-width: 220px; }
+.rlist { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.rlist a { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px 72px; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.rlist a:first-child { border-top: 0; }
+.rlist a:hover { background: var(--surface-2); }
+.rlist .hd { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px 72px; gap: 8px; padding: 8px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.rlist .num { text-align: right; font-weight: 600; }
+.rlist .nm b { display: block; font-weight: 600; }
+.rlist .nm small { color: var(--muted); }
+
+.back { display: inline-block; margin-top: 18px; color: var(--accent); font-weight: 600; text-decoration: none; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; margin-top: 14px; }
+.panel h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.bands { border-collapse: separate; border-spacing: 3px; min-width: 720px; width: 100%; }
+table.bands th, table.bands td { text-align: center; font-size: 12px; padding: 0; }
+table.bands thead th { font-weight: 600; color: var(--muted); padding-bottom: 4px; }
+table.bands thead th.wk { color: var(--ink); }
+table.bands th.row { text-align: left; white-space: nowrap; padding-right: 8px; width: 92px; }
+table.bands th.row b { display: block; font-size: 13px; color: var(--ink); }
+table.bands th.row small { color: var(--muted); font-weight: 500; }
+.cell { border-radius: 6px; padding: 6px 2px; background: var(--surface-2); min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.cell .sn { font-family: var(--display); font-weight: 700; font-size: 20px; line-height: 1; }
+.cell .t { font-size: 11px; opacity: 0.9; }
+.cell .x { font-size: 10px; font-weight: 700; }
+.lv1 { background: var(--s1); color: var(--s1-fg); } .lv2 { background: var(--s2); color: var(--s2-fg); }
+.lv3 { background: var(--s3); color: var(--s3-fg); } .lv4 { background: var(--s4); color: var(--s4-fg); } .lv5 { background: var(--s5); color: var(--s5-fg); }
+.cell .rain { color: var(--bad); } .cell .gust { color: var(--warn); }
+.lv3 .rain, .lv4 .rain, .lv5 .rain, .lv3 .gust, .lv4 .gust, .lv5 .gust { color: inherit; }
+td.fz { font-size: 11px; color: var(--fz); font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--muted); margin-top: 10px; align-items: center; }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; border: 1px solid var(--line); }
+.profile { width: 100%; min-width: 720px; height: auto; display: block; }
+.profile text { font-family: var(--body); font-size: 11px; fill: var(--muted); }
+.profile .bandline { stroke: var(--line); stroke-width: 1; stroke-dasharray: 4 4; }
+.profile .bandlbl { fill: var(--ink); font-weight: 600; }
+.profile .fzr { fill: var(--fz-band); }
+.profile .fzl { stroke: var(--fz); stroke-width: 2.5; fill: none; }
+.profile .fzd { fill: var(--fz); }
+.profile .bar { fill: var(--s3); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; font-weight: 600; text-align: right; }
+.stn { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+.stn:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+.big { font-family: var(--display); font-weight: 700; font-size: 34px; line-height: 1; }
+.note { font-size: 12px; color: var(--muted); margin: 8px 0 0; max-width: 70ch; }
+
+form.prefs { display: flex; flex-direction: column; gap: 14px; }
+.fs { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; margin: 0; }
+.fs legend { font-family: var(--display); font-weight: 700; font-size: 20px; padding: 0 4px; }
+.passpick { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; }
+.passpick label { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; background: var(--surface-2); }
+.passpick label:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.savebar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.saved { color: var(--good); font-weight: 600; font-size: 14px; }
+.err { color: var(--bad); font-weight: 600; font-size: 14px; }
+.empty { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r); padding: 28px 18px; text-align: center; color: var(--muted); margin-top: 16px; }
+.empty b { color: var(--ink); display: block; font-size: 16px; margin-bottom: 4px; }
+.howto { font-size: 14px; color: var(--muted); max-width: 70ch; }
+.howto li { margin-bottom: 6px; }
+
+@media (max-width: 560px) {
+  .pick { grid-template-columns: 34px minmax(0, 1fr); }
+  .pick .total { grid-column: 2; text-align: left; }
+  .pick .body { grid-column: 1 / 3; }
+  .rlist a, .rlist .hd { grid-template-columns: minmax(0, 1fr) 58px 58px; }
+  .rlist .c4 { display: none; }
+  h2.view-title { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <h1 class="brand"><svg viewBox="0 0 26 22" aria-hidden="true"><path d="M1 21 L9 7 L13 13 L17 4 L25 21 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 15 H22" stroke="var(--fz)" stroke-width="2"/></svg>SnowLine</h1>
+    <span class="status" id="status">Loading conditions…</span><button type="button" id="refresh-btn" class="refresh" hidden>Refresh</button>
+    <nav class="tabs" aria-label="Views">
+      <a href="#picks" id="tab-picks">Trip picks</a>
+      <a href="#mountains" id="tab-mountains">Mountains</a>
+      <a href="#prefs" id="tab-prefs">My settings</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap" id="app"></main>
+
+<script>
+"use strict";
+// ---------- Static reference data ----------
+// [id, name, region, lat, lon, baseFt, summitFt, passes, airport, lodgingPerNight(USD est), dayTicket(USD est), accessNote]
+const RESORT_ROWS = [["vail","Vail","CO",39.6061,-106.355,8120,11570,["epic"],"EGE",450,320,""],["breck","Breckenridge","CO",39.48,-106.0667,9600,12998,["epic"],"DEN",330,300,""],["keystone","Keystone","CO",39.6084,-105.9437,9280,12408,["epic"],"DEN",280,260,""],["beaver","Beaver Creek","CO",39.6042,-106.5165,8100,11440,["epic"],"EGE",550,320,""],["cb","Crested Butte","CO",38.8991,-106.9658,9375,12162,["epic"],"GUC",280,220,""],["telluride","Telluride","CO",37.9375,-107.8123,8725,13150,["epic"],"TEX",400,250,"Limited days on Epic"],["parkcity","Park City","UT",40.6514,-111.508,6800,10026,["epic"],"SLC",400,300,""],["heavenly","Heavenly","CA",38.9353,-119.94,6540,10067,["epic"],"RNO",250,250,""],["whistler","Whistler Blackcomb","BC",50.115,-122.9486,2214,7494,["epic"],"YVR",400,250,""],["stevens","Stevens Pass","WA",47.7448,-121.089,4061,5845,["epic"],"SEA",200,140,""],["stowe","Stowe","VT",44.5303,-72.7814,1559,3625,["epic"],"BTV",300,220,""],["aspen","Aspen Snowmass","CO",39.2084,-106.949,8104,12510,["ikon"],"ASE",600,280,"Limited days on Ikon Base"],["jackson","Jackson Hole","WY",43.5875,-110.8279,6311,10450,["ikon"],"JAC",450,300,"Limited days on Ikon Base"],["bigsky","Big Sky","MT",45.2857,-111.4012,7500,11166,["ikon"],"BZN",400,280,"Limited days on Ikon Base"],["alta","Alta","UT",40.5884,-111.6386,8530,11068,["ikon"],"SLC",450,220,"Limited days \u00b7 skiers only"],["snowbird","Snowbird","UT",40.583,-111.6556,7760,11000,["ikon"],"SLC",400,220,"Limited days"],["steamboat","Steamboat","CO",40.4572,-106.8045,6900,10568,["ikon"],"HDN",350,270,""],["winterpark","Winter Park","CO",39.8868,-105.7625,9000,12060,["ikon"],"DEN",250,230,""],["copper","Copper Mountain","CO",39.5022,-106.1497,9712,12313,["ikon"],"DEN",280,230,""],["abasin","Arapahoe Basin","CO",39.6425,-105.8719,10520,13050,["ikon"],"DEN",280,160,""],["mammoth","Mammoth","CA",37.6308,-119.0326,7953,11053,["ikon"],"MMH",300,250,""],["palisades","Palisades Tahoe","CA",39.197,-120.2357,6200,9050,["ikon"],"RNO",300,250,""],["taos","Taos","NM",36.596,-105.4545,9207,12481,["ikon"],"ABQ",250,160,"Limited days"],["sunvalley","Sun Valley","ID",43.6807,-114.4033,5750,9150,["ikon"],"SUN",350,200,"Limited days"],["crystal","Crystal Mountain","WA",46.9282,-121.5045,4400,7012,["ikon"],"SEA",250,170,""],["killington","Killington","VT",43.6045,-72.8201,1165,4241,["ikon"],"BTV",250,200,""],["sunshine","Banff Sunshine","AB",51.115,-115.7631,5440,8954,["ikon"],"YYC",250,150,""],["louise","Lake Louise","AB",51.4419,-116.1622,5400,8650,["ikon"],"YYC",300,150,""],["revelstoke","Revelstoke","BC",50.958,-118.1638,1680,7300,["ikon"],"YLW",250,170,""],["jay","Jay Peak","VT",44.9378,-72.5045,1815,3968,["indy"],"BTV",200,110,"2 days on Indy"],["bolton","Bolton Valley","VT",44.4212,-72.8506,1600,3150,["indy"],"BTV",180,90,"2 days on Indy"],["mission","Mission Ridge","WA",47.2928,-120.399,4570,6820,["indy"],"SEA",150,110,"2 days on Indy"],["whitepass","White Pass","WA",46.6375,-121.3914,4500,6500,["indy"],"SEA",150,90,"2 days on Indy"],["brundage","Brundage","ID",45.0047,-116.1556,5882,7640,["indy"],"BOI",180,110,"2 days on Indy"],["sunlight","Sunlight","CO",39.3995,-107.3384,7885,9895,["indy"],"EGE",180,100,"2 days on Indy"],["castle","Castle Mountain","AB",49.3197,-114.4128,4600,7477,["indy"],"YYC",150,100,"2 days on Indy"]];
+const RESORTS = RESORT_ROWS.map(r => ({ id: r[0], name: r[1], region: r[2], lat: r[3], lon: r[4], base: r[5], summit: r[6], mid: Math.round((r[5] + r[6]) / 2), passes: r[7], airport: r[8], lodging: r[9], ticket: r[10], note: r[11] }));
+const BY_ID = Object.fromEntries(RESORTS.map(r => [r.id, r]));
+const AIRPORTS = { EGE: [39.6426, -106.9177, 1], DEN: [39.8561, -104.6737, 0], GUC: [38.5339, -106.9332, 1], TEX: [37.9538, -107.9085, 1], SLC: [40.7899, -111.9791, 0], RNO: [39.4991, -119.7681, 0], YVR: [49.1967, -123.1815, 0], SEA: [47.4502, -122.3088, 0], BTV: [44.4719, -73.1533, 0], ASE: [39.2232, -106.8688, 1], JAC: [43.6073, -110.7377, 1], BZN: [45.7775, -111.1530, 0], HDN: [40.4812, -107.2177, 1], MMH: [37.6241, -118.8378, 1], ABQ: [35.0402, -106.6091, 0], SUN: [43.5044, -114.2962, 1], YYC: [51.1215, -114.0076, 0], YLW: [49.9561, -119.3778, 1], BOI: [43.5644, -116.2228, 0] };
+const CITIES = [
+  ["Seattle, WA", 47.61, -122.33, "SEA"], ["Portland, OR", 45.52, -122.68, "PDX"], ["San Francisco, CA", 37.77, -122.42, "SFO"], ["Sacramento, CA", 38.58, -121.49, "SMF"],
+  ["Los Angeles, CA", 34.05, -118.24, "LAX"], ["San Diego, CA", 32.72, -117.16, "SAN"], ["Reno, NV", 39.53, -119.81, "RNO"], ["Las Vegas, NV", 36.17, -115.14, "LAS"],
+  ["Phoenix, AZ", 33.45, -112.07, "PHX"], ["Salt Lake City, UT", 40.76, -111.89, "SLC"], ["Boise, ID", 43.62, -116.20, "BOI"], ["Bozeman, MT", 45.68, -111.04, "BZN"],
+  ["Denver, CO", 39.74, -104.99, "DEN"], ["Colorado Springs, CO", 38.83, -104.82, "COS"], ["Albuquerque, NM", 35.08, -106.65, "ABQ"], ["Dallas, TX", 32.78, -96.80, "DFW"],
+  ["Austin, TX", 30.27, -97.74, "AUS"], ["Houston, TX", 29.76, -95.37, "IAH"], ["Kansas City, MO", 39.10, -94.58, "MCI"], ["Minneapolis, MN", 44.98, -93.27, "MSP"],
+  ["Chicago, IL", 41.88, -87.63, "ORD"], ["Detroit, MI", 42.33, -83.05, "DTW"], ["St. Louis, MO", 38.63, -90.20, "STL"], ["Nashville, TN", 36.16, -86.78, "BNA"],
+  ["Atlanta, GA", 33.75, -84.39, "ATL"], ["Charlotte, NC", 35.23, -80.84, "CLT"], ["Miami, FL", 25.76, -80.19, "MIA"], ["Orlando, FL", 28.54, -81.38, "MCO"],
+  ["Washington, DC", 38.91, -77.04, "DCA"], ["Philadelphia, PA", 39.95, -75.17, "PHL"], ["New York, NY", 40.71, -74.01, "JFK"], ["Boston, MA", 42.36, -71.06, "BOS"],
+  ["Burlington, VT", 44.48, -73.21, "BTV"], ["Vancouver, BC", 49.28, -123.12, "YVR"], ["Calgary, AB", 51.05, -114.07, "YYC"], ["Edmonton, AB", 53.55, -113.49, "YEG"],
+  ["Toronto, ON", 43.65, -79.38, "YYZ"], ["Ottawa, ON", 45.42, -75.70, "YOW"], ["Montreal, QC", 45.50, -73.57, "YUL"]
+];
+const PASS_NAMES = { ikon: "Ikon", epic: "Epic", indy: "Indy", none: "No pass" };
+
+// ---------- Helpers ----------
+const $ = sel => document.querySelector(sel);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = n => String(n).padStart(2, "0");
+const isoLocal = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const parseISO = s => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const addDays = (s, n) => { const d = parseISO(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dayLabel = s => { const d = parseISO(s); return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()] + " " + d.getUTCDate(); };
+const monthDay = s => { const d = parseISO(s); return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()] + " " + d.getUTCDate(); };
+const isWeekend = s => [0, 6].includes(parseISO(s).getUTCDay());
+const money = n => "$" + Math.round(n).toLocaleString("en-US");
+const ft = n => n == null ? "–" : Math.round(n).toLocaleString("en-US") + " ft";
+const inch = n => n == null ? "–" : (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10) + "″";
+function miles(aLat, aLon, bLat, bLon) {
+  const p = Math.PI / 180, x = Math.sin((bLat - aLat) * p / 2) ** 2 + Math.cos(aLat * p) * Math.cos(bLat * p) * Math.sin((bLon - aLon) * p / 2) ** 2;
+  return 7918 * Math.asin(Math.sqrt(x));
+}
+function todayISO() { return isoLocal(new Date()); }
+function nextSaturday() { const d = new Date(); const add = ((6 - d.getDay() + 7) % 7) || 7; d.setDate(d.getDate() + add); return isoLocal(d); }
+function snowLevel(v) { if (v == null || v < 0.5) return 0; if (v < 2) return 1; if (v < 5) return 2; if (v < 9) return 3; if (v < 14) return 4; return 5; }
+
+// ---------- State ----------
+const EXAMPLE = { city: "Denver, CO", lat: 39.74, lon: -104.99, airport: "DEN", pass: "ikon", party: 2, rooms: 1, mpg: 28, gas: 3.4, maxDrive: 5, fly: true, days: 2, nights: 2, weight: 35, includeOff: false, amen: { pool: false, hottub: false, skiin: false } };
+const AMENITIES = [["pool", "Pool"], ["hottub", "Hot tub"], ["skiin", "Ski-in/ski-out"]];
+const state = { settings: { ...EXAMPLE }, isExample: true, settingsReady: false, userId: null, store: "none", cond: null, condStatus: "loading", trip: { start: nextSaturday(), days: EXAMPLE.days, nights: EXAMPLE.nights }, filter: "mine", query: "", showAll: false };
+let db = null;
+const SNOTEL = {"vail":[["842:CO:SNTL","Vail Mountain",10290,2.5],["1041:CO:SNTL","Beaver Ck Village",8530,13.4]],"breck":[["415:CO:SNTL","Copper Mountain",10500,9.1],["531:CO:SNTL","Hoosier Pass",11600,13.3]],"keystone":[["505:CO:SNTL","Grizzly Peak",11110,7.6],["602:CO:SNTL","Loveland Basin",11410,8.1]],"beaver":[["1041:CO:SNTL","Beaver Ck Village",8530,0.8],["1040:CO:SNTL","Mccoy Park",9500,2.4]],"cb":[["380:CO:SNTL","Butte",10190,1.2],["737:CO:SNTL","Schofield Pass",10640,14.7]],"telluride":[["1344:CO:SNTL","Alta Lakes",11290,6.1],["713:CO:SNTL","Red Mountain Pass",11060,10.0]],"parkcity":[["814:UT:SNTL","Thaynes Canyon",9260,3.8],["366:UT:SNTL","Brighton",8790,8.5]],"heavenly":[["518:CA:SNTL","Heavenly Valley",8540,2.4],["508:CA:SNTL","Hagans Meadow",7740,9.3]],"stevens":[["791:WA:SNTL","Stevens Pass",3940,0.3],["1338:WA:SNTL","Icicle Creek",4550,22.8]],"aspen":[["669:CO:SNTL","North Lost Trail",9190,22.2],["737:CO:SNTL","Schofield Pass",10640,23.2]],"jackson":[["689:WY:SNTL","Phillips Bench",8170,10.4],["1082:WY:SNTL","Grand Targhee",9260,22.8]],"bigsky":[["590:MT:SNTL","Lone Mountain",8820,2.4]],"alta":[["1308:UT:SNTL","Atwater",8750,0.3],["766:UT:SNTL","Snowbird",9170,2.7]],"snowbird":[["766:UT:SNTL","Snowbird",9170,1.6],["1308:UT:SNTL","Atwater",8750,1.8]],"steamboat":[["457:CO:SNTL","Dry Lake",8240,8.7],["709:CO:SNTL","Rabbit Ears",9390,11.3]],"winterpark":[["1186:CO:SNTL","Fool Creek",11130,9.2],["335:CO:SNTL","Berthoud Summit",11300,9.3]],"copper":[["415:CO:SNTL","Copper Mountain",10500,2.4],["485:CO:SNTL","Fremont Pass",11310,14.2]],"abasin":[["505:CO:SNTL","Grizzly Peak",11110,0.5],["602:CO:SNTL","Loveland Basin",11410,4.4]],"palisades":[["784:CA:SNTL","Palisades Tahoe",8010,2.7],["848:CA:SNTL","Ward Creek #3",6750,7.0]],"taos":[["1168:NM:SNTL","Taos Powderhorn",11020,1.6],["1307:NM:SNTL","Taos Pueblo",10990,10.5]],"sunvalley":[["895:ID:SNTL","Chocolate Gulch",6310,9.8],["601:ID:SNTL","Lost-Wood Divide",7870,19.5]],"crystal":[["642:WA:SNTL","Morse Lake",5400,3.0],["1085:WA:SNTL","Cayuse Pass",5260,6.9]],"mission":[["841:WA:SNTL","Upper Wheeler",4330,2.3],["507:WA:SNTL","Grouse Camp",5390,6.8]],"whitepass":[["863:WA:SNTL","White Pass E.S.",4440,0.9],["692:WA:SNTL","Pigtail Peak",5800,1.8]],"brundage":[["370:ID:SNTL","Brundage Reservoir",6280,4.6],["319:ID:SNTL","Bear Basin",5350,5.9]]}; // resortId -> [[stationTriplet, name, elevationFt, kmFromResort], ...]
+state.loading = false; state.loadError = "";
+
+// ---------- Live data loading (runs in the browser on every open) ----------
+const FT = 0.3048;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function slr(t) { // snow-to-liquid ratio from mean temperature (F)
+  const pts = [[10, 18], [20, 15], [28, 11], [32, 8], [36, 6]];
+  if (t <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) { const [a, ra] = pts[i - 1], [b, rb] = pts[i]; if (t <= b) return ra + (rb - ra) * (t - a) / (b - a); }
+  return 6;
+}
+async function getJSON(url) {
+  let last;
+  for (let i = 0; i < 4; i++) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) { const d = await res.json(); if (d && d.error) throw new Error(d.reason || "API error"); return d; }
+      last = new Error("HTTP " + res.status);
+      if (res.status !== 429 && res.status < 500) break;
+    } catch (e) { last = e; }
+    await sleep(1500 * (i + 1));
+  }
+  throw last;
+}
+async function fetchForecast() {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Denver";
+  const chunks = []; for (let i = 0; i < RESORTS.length; i += 12) chunks.push(RESORTS.slice(i, i + 12));
+  const out = {}; let dates = null;
+  const results = await Promise.all(chunks.map(chunk => {
+    const lat = [], lon = [], el = [];
+    chunk.forEach(r => [r.base, r.mid, r.summit].forEach(e => { lat.push(r.lat); lon.push(r.lon); el.push(Math.round(e * FT)); }));
+    const q = new URLSearchParams({ latitude: lat.join(","), longitude: lon.join(","), elevation: el.join(","),
+      daily: "temperature_2m_max,temperature_2m_min,snowfall_sum,rain_sum,wind_gusts_10m_max", hourly: "freezing_level_height,snow_depth,temperature_2m",
+      past_days: 3, forecast_days: 10, timezone: tz, temperature_unit: "fahrenheit", wind_speed_unit: "mph", precipitation_unit: "inch" });
+    return getJSON("https://api.open-meteo.com/v1/forecast?" + q).then(d => [chunk, Array.isArray(d) ? d : [d]]);
+  }));
+  const nowHour = 3 * 24 + new Date().getHours();
+  const r0 = v => v == null ? null : Math.round(v);
+  for (const [chunk, data] of results) chunk.forEach((r, j) => {
+    let fzlo = [], fzhi = [];
+    const bands = [0, 1, 2].map(k => {
+      const d = data[j * 3 + k], dl = d.daily, h = d.hourly; dates = dl.time;
+      const tm = [], lo = [], hi = [];
+      dates.forEach((_, di) => {
+        const ts = h.temperature_2m.slice(di * 24, di * 24 + 24).filter(x => x != null);
+        const fz = h.freezing_level_height.slice(di * 24, di * 24 + 24).filter(x => x != null); // feet (imperial units)
+        tm.push(ts.length ? ts.reduce((a, b) => a + b, 0) / ts.length : null);
+        lo.push(fz.length ? Math.round(Math.min(...fz)) : null); hi.push(fz.length ? Math.round(Math.max(...fz)) : null);
+      });
+      if (k === 2) { fzlo = lo; fzhi = hi; }
+      // Open-Meteo snowfall assumes ~7:1; rescale by a temperature-dependent ratio
+      const sn = dl.snowfall_sum.map((s, di) => Math.round((s || 0) * slr(tm[di] ?? 30) / 7 * 10) / 10);
+      const sd = h.snow_depth.slice(0, nowHour + 1).filter(x => x != null);
+      return { hi: dl.temperature_2m_max.map(r0), lo: dl.temperature_2m_min.map(r0), sn, rn: dl.rain_sum.map(x => Math.round((x || 0) * 100) / 100),
+        gu: dl.wind_gusts_10m_max.map(r0), depth: sd.length ? Math.round(sd[sd.length - 1] * 12) : null };
+    });
+    out[r.id] = { b: bands, fzlo, fzhi, snotel: [] };
+  });
+  return { dates, resorts: out };
+}
+async function fetchSnotel(resorts) {
+  const ids = [...new Set(Object.values(SNOTEL).flat().map(s => s[0]))];
+  const end = todayISO(), begin = addDays(end, -8);
+  const q = new URLSearchParams({ stationTriplets: ids.join(","), elements: "SNWD,WTEQ", duration: "DAILY", beginDate: begin, endDate: end });
+  const data = await getJSON("https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?" + q);
+  const vals = {};
+  data.forEach(st => (st.data || []).forEach(el => { (vals[st.stationTriplet] ||= {})[el.stationElement.elementCode] = (el.values || []).filter(v => v.value != null).map(v => [v.date.slice(0, 10), v.value]); }));
+  for (const [rid, list] of Object.entries(SNOTEL)) {
+    if (!resorts[rid]) continue;
+    resorts[rid].snotel = list.map(([id, name, el, km]) => {
+      const v = vals[id] || {}, depth = v.SNWD || [], swe = v.WTEQ || [];
+      if (!depth.length) return null;
+      const lastDate = depth[depth.length - 1][0];
+      const ago = n => { const t = addDays(lastDate, -n); const m = depth.find(x => x[0] === t); return m ? m[1] : null; };
+      return { name, el, km, date: lastDate, depth: Math.round(depth[depth.length - 1][1]), swe: swe.length ? Math.round(swe[swe.length - 1][1] * 10) / 10 : null, d1: ago(1), d3: ago(3), d7: ago(7) };
+    }).filter(Boolean);
+  }
+}
+async function loadConditions() {
+  if (state.loading) return;
+  state.loading = true; state.loadError = ""; setStatus();
+  try {
+    const cond = await fetchForecast();
+    try { await fetchSnotel(cond.resorts); } catch (e) { state.loadError = "Snowpack stations didn't answer; showing forecasts only."; }
+    cond.updatedAt = new Date().toISOString();
+    state.cond = cond; state.condStatus = "ok";
+    try { localStorage.setItem("snowline.cond", JSON.stringify(cond)); } catch (e) { /* storage full or blocked */ }
+  } catch (e) {
+    state.loadError = state.cond ? "Couldn't refresh. Showing the last forecast you loaded." : "";
+    if (!state.cond) state.condStatus = (e instanceof TypeError && navigator.onLine !== false) ? "blocked" : "slow";
+  }
+  state.loading = false; render();
+}
+
+function setStatus() {
+  const el = $("#status");
+  if (state.condStatus === "ok" && state.cond) {
+    const mins = Math.round((Date.now() - new Date(state.cond.updatedAt).getTime()) / 60000);
+    el.textContent = "Forecast updated " + (mins < 1 ? "just now" : mins < 90 ? mins + " min ago" : mins < 2880 ? Math.round(mins / 60) + " h ago" : Math.round(mins / 1440) + " days ago");
+  } else if (state.condStatus === "slow") el.textContent = "Couldn't load the forecast";
+  else el.textContent = "Loading forecast…";
+  if (state.loading && state.cond) { const sp = document.createElement("span"); sp.className = "busy"; sp.textContent = " · Refreshing…"; el.appendChild(sp); }
+  if (state.loadError) { const sp = document.createElement("span"); sp.className = "fail"; sp.textContent = " · " + state.loadError; el.appendChild(sp); }
+  const btn = $("#refresh-btn"); if (btn) { btn.hidden = false; btn.disabled = state.loading; btn.textContent = state.loading ? "Loading…" : "Refresh"; }
+}
+
+
+// ---------- Forecast math ----------
+function idxOf(dateStr) { return state.cond ? state.cond.dates.indexOf(dateStr) : -1; }
+function sumBand(rc, band, fromISO, toISO) {
+  let s = 0, n = 0; const ds = state.cond.dates;
+  for (let i = 0; i < ds.length; i++) if (ds[i] >= fromISO && ds[i] <= toISO) { s += rc.b[band].sn[i] || 0; n++; }
+  return { total: s, days: n };
+}
+function measuredBase(rc) { const s = (rc.snotel || [])[0]; return s ? { depth: s.depth, src: "SNOTEL " + s.name + " (" + s.el.toLocaleString("en-US") + " ft)", measured: true } : { depth: rc.b[1].depth ?? rc.b[2].depth, src: "model estimate", measured: false }; }
+
+function evaluate(r) {
+  const rc = state.cond.resorts[r.id]; if (!rc) return null;
+  const s = state.settings, t = state.trip;
+  const skiFrom = t.start, skiTo = addDays(t.start, t.days - 1), stormFrom = addDays(t.start, -2);
+  const fresh = sumBand(rc, 2, stormFrom, skiTo);
+  const freshMid = sumBand(rc, 1, stormFrom, skiTo);
+  const skiDaysCovered = sumBand(rc, 2, skiFrom, skiTo).days;
+  const base = measuredBase(rc);
+  let hiSum = 0, hiN = 0, gustMax = 0, rainBase = 0;
+  state.cond.dates.forEach((d, i) => {
+    if (d >= skiFrom && d <= skiTo) { const h = rc.b[2].hi[i]; if (h != null) { hiSum += h; hiN++; } gustMax = Math.max(gustMax, rc.b[2].gu[i] || 0); }
+    if (d >= stormFrom && d <= skiTo) rainBase += rc.b[0].rn[i] || 0;
+  });
+  const hiAvg = hiN ? hiSum / hiN : null;
+  let score = Math.min(fresh.total, 36) / 36 * 60 + Math.min(base.depth || 0, 80) / 80 * 30;
+  if (hiAvg != null) score += hiAvg <= 25 ? 10 : hiAvg <= 32 ? 6 : 0;
+  if (gustMax >= 50) score -= 10; else if (gustMax >= 40) score -= 5;
+  if (rainBase >= 0.2) score -= 5;
+  score = Math.max(0, Math.min(100, score));
+  const onPass = s.pass !== "none" && r.passes.includes(s.pass);
+  const cost = tripCost(r, onPass);
+  return { r, rc, fresh: fresh.total, freshMid: freshMid.total, covered: skiDaysCovered, base, hiAvg, gustMax, rainBase, score, onPass, cost };
+}
+
+function tripCost(r, onPass) {
+  const s = state.settings, t = state.trip, party = Math.max(1, s.party), rooms = Math.max(1, s.rooms || Math.ceil(party / 4));
+  const gc = miles(s.lat, s.lon, r.lat, r.lon), roadMi = gc * 1.25, driveHrs = roadMi / 50;
+  const lodging = r.lodging * Math.max(0, t.nights) * rooms;
+  const tickets = onPass ? 0 : r.ticket * t.days * party;
+  let mode, travel, detail;
+  if (driveHrs <= s.maxDrive) {
+    mode = "drive"; travel = (roadMi * 2 / Math.max(5, s.mpg)) * s.gas;
+    detail = Math.round(roadMi) + " mi · ~" + driveHrs.toFixed(1) + " h each way";
+  } else if (s.fly) {
+    const ap = AIRPORTS[r.airport]; const flyMi = miles(s.lat, s.lon, ap[0], ap[1]);
+    const fare = (90 + 0.12 * flyMi) * (ap[2] ? 1.35 : 1);
+    const rental = 80 * (Math.max(t.nights, t.days - 1) + 1);
+    const transferMi = miles(ap[0], ap[1], r.lat, r.lon) * 1.25;
+    mode = "fly"; travel = fare * party + rental + (transferMi * 2 / 28) * s.gas;
+    detail = "Fly " + s.airport + " → " + r.airport + " ~" + money(fare) + " pp + car";
+  } else { mode = "none"; travel = Infinity; detail = Math.round(roadMi) + " mi, beyond your drive limit"; }
+  return { mode, travel, lodging, tickets, total: travel + lodging + tickets, detail, driveHrs, roadMi, rooms };
+}
+
+function picks() {
+  const all = RESORTS.map(evaluate).filter(Boolean);
+  let list = all.filter(e => e.cost.mode !== "none" && (state.settings.includeOff || e.onPass || state.settings.pass === "none"));
+  if (!list.length) return [];
+  const minCost = Math.min(...list.map(e => e.cost.total));
+  const w = state.settings.weight / 100;
+  list.forEach(e => { e.value = 100 * minCost / e.cost.total; e.rank = (1 - w) * e.score + w * e.value; });
+  return list.sort((a, b) => b.rank - a.rank);
+}
+
+// ---------- Rendering ----------
+function route() {
+  const h = (location.hash || "#picks").slice(1);
+  let view = "picks", id = null;
+  if (h === "mountains") view = "mountains";
+  else if (h === "prefs") view = "prefs";
+  else if (h.startsWith("resort-") && BY_ID[h.slice(7)]) { view = "resort"; id = h.slice(7); }
+  ["picks", "mountains", "prefs"].forEach(v => { const a = $("#tab-" + v); if ((view === "resort" ? "mountains" : view) === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  return { view, id };
+}
+
+function render(force) {
+  setStatus();
+  const { view, id } = route();
+  const app = $("#app");
+  if (view === "prefs") { if (force || !app.querySelector("form.prefs")) renderPrefs(app); return; }
+  if (view === "mountains") return renderMountains(app);
+  if (view === "resort") return renderResort(app, id);
+  return renderPicks(app);
+}
+
+function exampleBanner() {
+  if (!state.isExample) return "";
+  return `<div class="banner"><p><b>Example settings:</b> home in Denver, Ikon pass, 2 people. Enter your own home city, pass and party size to get your picks.</p><a class="btn primary" href="#prefs">Enter my settings</a></div>`;
+}
+
+function condMissing() {
+  const msg = state.condStatus === "blocked" ? ["This viewer can't download the forecast", "Some in-app file previews block internet requests. Open SnowLine in Safari or Chrome, or from its web link."]
+    : state.condStatus === "slow" ? ["Couldn't load the forecast", "Check your internet connection, then tap Refresh."] : ["Loading mountain forecasts…", "Fetching 36 resorts at base, mid and summit elevations."];
+  return `<div class="empty"><b>${esc(msg[0])}</b>${esc(msg[1])}</div>`;
+}
+
+function renderPicks(app) {
+  const s = state.settings, t = state.trip;
+  const endISO = addDays(t.start, t.days - 1);
+  let html = exampleBanner();
+  html += `<h2 class="view-title">Where should you ski ${t.start === nextSaturday() ? "this weekend" : monthDay(t.start)}?</h2>
+  <p class="sub">Ranked for ${esc(PASS_NAMES[s.pass])}${s.pass !== "none" ? " pass" : ""} holders from ${esc(s.city)}, ${s.party} ${s.party === 1 ? "person" : "people"}. Snow counts from two days before you arrive through your last ski day, at summit elevation.</p>
+  <div class="tripbar">
+    <div class="field"><label for="t-start">First ski day</label><input type="date" id="t-start" value="${esc(t.start)}"></div>
+    <div class="field"><label for="t-days">Ski days</label><input type="number" id="t-days" min="1" max="10" value="${t.days}"></div>
+    <div class="field"><label for="t-nights">Nights</label><input type="number" id="t-nights" min="0" max="14" value="${t.nights}"></div>
+    <div class="field"><label for="t-weight">Rank by</label><input type="range" id="t-weight" min="0" max="100" step="5" value="${s.weight}" aria-describedby="t-weight-ends"><div class="slider-ends" id="t-weight-ends"><span>Best snow</span><span>Best value</span></div></div>
+    <label class="check" for="t-off"><input type="checkbox" id="t-off" ${s.includeOff ? "checked" : ""} ${s.pass === "none" ? "disabled" : ""}> Include resorts not on my pass</label>
+    <fieldset class="amen"><legend>Lodging must have</legend>${AMENITIES.map(([k, l]) => `<label class="check" for="a-${k}"><input type="checkbox" id="a-${k}" data-amen="${k}" ${s.amen && s.amen[k] ? "checked" : ""}> ${l}</label>`).join("")}</fieldset>
+  </div>`;
+  if (!state.cond) { app.innerHTML = html + condMissing(); bindTrip(); return; }
+  // Powder alerts: next 72h at summit, on the user's pass
+  const today = todayISO(), in3 = addDays(today, 2);
+  const alerts = RESORTS.filter(r => s.pass === "none" || r.passes.includes(s.pass)).map(r => ({ r, v: sumBand(state.cond.resorts[r.id], 2, today, in3).total })).filter(a => a.v >= 10).sort((a, b) => b.v - a.v).slice(0, 5);
+  if (alerts.length) html += `<div class="alerts" aria-label="Powder alerts">${alerts.map(a => `<a class="alert" href="#resort-${a.r.id}">${esc(a.r.name)}: ${inch(a.v)} next 72 h</a>`).join("")}</div>`;
+  const list = picks();
+  const firstIdx = idxOf(t.start), lastIdx = idxOf(endISO);
+  if (firstIdx < 0 || lastIdx < 0) html += `<div class="banner"><p>Part of this trip is beyond the 10-day forecast, so picks lean on current snowpack. They'll sharpen as the dates get closer.</p></div>`;
+  if (!list.length) html += `<div class="empty"><b>No resorts match</b>Try a longer drive limit, allow flying, or include resorts not on your pass.</div>`;
+  else {
+    const shown = state.showAll ? list : list.slice(0, 8);
+    html += `<div class="picks">${shown.map((e, i) => pickCard(e, i)).join("")}</div>`;
+    if (list.length > 8) html += `<button class="more" id="more">${state.showAll ? "Show top 8" : "Show all " + list.length}</button>`;
+  }
+  html += `<p class="note">Costs are rough estimates (fares from distance, typical lodging and window ticket prices) for comparing options. Use the Hotels, Airbnb and Vrbo links to see real prices for your dates and group size. Pass access is a best guess for 2026–27; check your tier's blackout dates.</p>`;
+  app.innerHTML = html; bindTrip();
+  const m = $("#more"); if (m) m.onclick = () => { state.showAll = !state.showAll; render(); };
+}
+
+function pickCard(e, i) {
+  const r = e.r, c = e.cost, s = state.settings, t = state.trip, ret = addDays(t.start, Math.max(1, t.nights) - 1);
+  const chips = [];
+  r.passes.forEach(p => chips.push(`<span class="chip pass">${esc(PASS_NAMES[p])}</span>`));
+  if (!e.onPass && s.pass !== "none") chips.push(`<span class="chip warn">Not on your pass</span>`);
+  if (r.note && e.onPass) chips.push(`<span class="chip">${esc(r.note)}</span>`);
+  if (e.fresh >= 12) chips.push(`<span class="chip good">Powder</span>`);
+  if (e.hiAvg != null && e.hiAvg <= 25 && e.fresh >= 3) chips.push(`<span class="chip good">Cold, light snow</span>`);
+  if (e.gustMax >= 40) chips.push(`<span class="chip warn">Gusts ${Math.round(e.gustMax)} mph, possible lift holds</span>`);
+  if (e.rainBase >= 0.2) chips.push(`<span class="chip bad">Rain at base</span>`);
+  if (e.covered < t.days) chips.push(`<span class="chip">Beyond forecast range</span>`);
+  const fl = `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${s.airport} to ${r.airport} on ${addDays(t.start, -1)} returning ${ret}`)}`;
+  const htWanted = AMENITIES.filter(([k]) => (s.amen || {})[k]).map(([, l]) => l.toLowerCase());
+  const ht = `https://www.google.com/travel/hotels?q=${encodeURIComponent(`lodging near ${r.name} ski resort ${r.region}` + (htWanted.length ? " with " + htWanted.join(", ") : ""))}`;
+  // Stay dates: arrive the night before the first ski day, stay the number of nights in the trip
+  const checkIn = addDays(t.start, -1), checkOut = addDays(checkIn, Math.max(1, t.nights)), place = `${r.name}, ${r.region}`, guests = Math.max(1, s.party);
+  const amen = s.amen || {}, wanted = AMENITIES.filter(([k]) => amen[k]).map(([, l]) => l);
+  const abq = new URLSearchParams({ checkin: checkIn, checkout: checkOut, adults: guests });
+  if (amen.pool) abq.append("amenities[]", "7");     // Airbnb filter code: pool
+  if (amen.hottub) abq.append("amenities[]", "25");  // Airbnb filter code: hot tub
+  const ab = `https://www.airbnb.com/s/${encodeURIComponent(place)}/homes?` + abq;
+  const amenNote = !wanted.length ? "" : [
+    (amen.pool || amen.hottub) ? "Airbnb link filters for " + ["pool", "hot tub"].filter((x, i) => [amen.pool, amen.hottub][i]).join(" and ") + "." : "",
+    amen.skiin ? "On Airbnb, turn on ski-in/ski-out in Filters." : "",
+    "On Vrbo, choose " + wanted.join(", ").toLowerCase() + " in Filters."
+  ].filter(Boolean).join(" ");
+  const vb = `https://www.vrbo.com/search?` + new URLSearchParams({ destination: place, startDate: checkIn, endDate: checkOut, adults: guests });
+  const dr = `https://www.google.com/maps/dir/?api=1&origin=${s.lat},${s.lon}&destination=${r.lat},${r.lon}`;
+  return `<article class="pick${i === 0 ? " first" : ""}">
+    <div class="rank">${i + 1}</div>
+    <div><h3><a href="#resort-${r.id}">${esc(r.name)}</a><span class="where">${esc(r.region)} · ${ft(r.base)}–${ft(r.summit)}</span></h3></div>
+    <div class="total"><b>${money(c.total)}</b><span>est. trip total</span></div>
+    <div class="body">
+      <div class="stats">
+        <span><b>${inch(e.fresh)}</b> new at summit</span>
+        <span><b>${inch(e.freshMid)}</b> at mid</span>
+        <span>Base <b>${inch(e.base.depth)}</b> <span class="where">${esc(e.base.src)}</span></span>
+        ${e.hiAvg != null ? `<span>Summit highs ~<b>${Math.round(e.hiAvg)}°F</b></span>` : ""}
+        <span title="Snow score out of 100">Snow <span class="scorebar"><i style="width:${Math.round(e.score)}%"></i></span> ${Math.round(e.score)}</span>
+      </div>
+      <div class="chips">${chips.join("")}</div>
+      <div class="costs">
+        <div><span>${c.mode === "drive" ? "Drive" : "Fly"}</span>${money(c.travel)} <small class="where">${esc(c.detail)}</small></div>
+        <div><span>Lodging</span>${money(c.lodging)} <small class="where">~${money(r.lodging)}/night × ${t.nights}${c.rooms > 1 ? " × " + c.rooms + " rooms" : ""}</small></div>
+        <div><span>Lift tickets</span>${e.onPass ? "On your pass" : money(c.tickets) + ` <small class="where">~${money(r.ticket)}/day</small>`}</div>
+      </div>
+      <div class="links">${c.mode === "fly" ? `<a href="${fl}" target="_blank" rel="noopener">Check flights</a>` : `<a href="${dr}" target="_blank" rel="noopener">Directions</a>`}<a href="${ht}" target="_blank" rel="noopener">Hotels</a><a href="${ab}" target="_blank" rel="noopener">Airbnb</a><a href="${vb}" target="_blank" rel="noopener">Vrbo</a><a href="#resort-${r.id}">Elevation forecast</a></div>${amenNote ? `<p class="amen-note">${esc(amenNote)}</p>` : ""}
+    </div>
+  </article>`;
+}
+
+function bindTrip() {
+  const st = $("#t-start"), d = $("#t-days"), n = $("#t-nights"), w = $("#t-weight"), off = $("#t-off");
+  if (st) st.onchange = () => { if (st.value) { state.trip.start = st.value; render(); } };
+  if (d) d.onchange = () => { state.trip.days = Math.max(1, Math.min(10, +d.value || 1)); render(); };
+  if (n) n.onchange = () => { state.trip.nights = Math.max(0, Math.min(14, +n.value || 0)); render(); };
+  if (w) w.onchange = () => { state.settings.weight = +w.value; render(); };
+  if (off) off.onchange = () => { state.settings.includeOff = off.checked; render(); };
+  document.querySelectorAll("[data-amen]").forEach(cb => cb.onchange = () => {
+    state.settings.amen = { ...state.settings.amen, [cb.dataset.amen]: cb.checked };
+    try { const saved = JSON.parse(localStorage.getItem("snowline.settings") || "null"); if (saved) localStorage.setItem("snowline.settings", JSON.stringify({ ...saved, amen: state.settings.amen })); } catch (e) { /* not saved */ }
+    render();
+  });
+}
+
+function renderMountains(app) {
+  const s = state.settings;
+  let html = `<h2 class="view-title">Mountains</h2><p class="sub">New snow forecast at each resort's summit. Pick a resort to see it by elevation: summit, mid and base.</p>
+  <div class="filters"><div class="seg" role="group" aria-label="Filter by pass">
+    ${[["mine", "My pass"], ["all", "All"], ["ikon", "Ikon"], ["epic", "Epic"], ["indy", "Indy"]].map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${state.filter === k}">${l}</button>`).join("")}
+  </div><input type="search" id="q" placeholder="Search resorts" aria-label="Search resorts" value="${esc(state.query)}"></div>`;
+  if (!state.cond) { app.innerHTML = html + condMissing(); bindMountains(); return; }
+  const today = todayISO(), d3 = addDays(today, 2), d10 = addDays(today, 9);
+  const f = state.filter === "mine" ? (s.pass === "none" ? "all" : s.pass) : state.filter;
+  const q = state.query.trim().toLowerCase();
+  const rows = RESORTS.filter(r => (f === "all" || r.passes.includes(f)) && (!q || (r.name + " " + r.region).toLowerCase().includes(q)))
+    .map(r => { const rc = state.cond.resorts[r.id]; return { r, n3: rc ? sumBand(rc, 2, today, d3).total : 0, n10: rc ? sumBand(rc, 2, today, d10).total : 0, base: rc ? measuredBase(rc).depth : null }; })
+    .sort((a, b) => b.n3 - a.n3 || b.n10 - a.n10);
+  html += `<div class="rlist"><div class="hd label"><span>Resort</span><span class="num">72 h</span><span class="num">10 day</span><span class="num c4">Base</span></div>
+    ${rows.map(x => `<a href="#resort-${x.r.id}"><span class="nm"><b>${esc(x.r.name)}</b><small>${esc(x.r.region)} · ${x.r.passes.map(p => PASS_NAMES[p]).join(", ")}</small></span><span class="num">${inch(x.n3)}</span><span class="num">${inch(x.n10)}</span><span class="num c4">${inch(x.base)}</span></a>`).join("") || `<div class="empty"><b>No resorts match</b>Clear the search or pick another pass.</div>`}
+  </div>`;
+  app.innerHTML = html; bindMountains();
+}
+function bindMountains() {
+  document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { state.filter = b.dataset.f; render(); });
+  const q = $("#q"); if (q) q.oninput = () => { state.query = q.value; const pos = q.selectionStart; render(); const q2 = $("#q"); q2.focus(); q2.setSelectionRange(pos, pos); };
+}
+
+function renderResort(app, id) {
+  const r = BY_ID[id];
+  let html = `<a class="back" href="#mountains">← All mountains</a><h2 class="view-title">${esc(r.name)}</h2>
+  <p class="sub">${esc(r.region)} · ${r.passes.map(p => PASS_NAMES[p]).join(", ")}${r.note ? " · " + esc(r.note) : ""} · ${ft(r.summit - r.base)} vertical</p>`;
+  if (!state.cond || !state.cond.resorts[id]) { app.innerHTML = html + condMissing(); return; }
+  const rc = state.cond.resorts[id], ds = state.cond.dates, today = todayISO();
+  let start = ds.indexOf(today); if (start < 0) start = Math.max(0, ds.findIndex(d => d > today)); if (start < 0) start = 0;
+  const cols = []; for (let i = start; i < ds.length; i++) cols.push(i);
+  const bandsMeta = [[2, "Summit", r.summit], [1, "Mid", r.mid], [0, "Base", r.base]];
+  const past = sumBand(rc, 2, addDays(today, -3), addDays(today, -1)).total;
+  html += `<div class="panel"><h3>Snow and temperature by elevation</h3><div class="scroll"><table class="bands">
+    <thead><tr><th class="row"></th>${cols.map(i => `<th class="${isWeekend(ds[i]) ? "wk" : ""}" scope="col">${i === start && ds[i] === today ? "Today" : dayLabel(ds[i])}</th>`).join("")}</tr></thead>
+    <tbody>
+    <tr><th class="row" scope="row"><b>Freezing level</b><small>daily high</small></th>${cols.map(i => `<td class="fz">${rc.fzhi[i] != null ? (rc.fzhi[i] / 1000).toFixed(1) + "k" : "–"}</td>`).join("")}</tr>
+    ${bandsMeta.map(([b, lbl, el]) => `<tr><th class="row" scope="row"><b>${lbl}</b><small>${ft(el)}</small></th>${cols.map(i => {
+      const B = rc.b[b], sn = B.sn[i], lv = snowLevel(sn), rn = B.rn[i] || 0, g = B.gu[i] || 0;
+      return `<td><div class="cell lv${lv}"><span class="sn">${sn >= 0.5 ? inch(sn) : "–"}</span><span class="t">${B.hi[i] ?? "–"}° / ${B.lo[i] ?? "–"}°</span>${rn >= 0.05 ? `<span class="x rain">${rn.toFixed(2)}″ rain</span>` : ""}${g >= 40 ? `<span class="x gust">gust ${g}</span>` : ""}</div></td>`;
+    }).join("")}</tr>`).join("")}
+    </tbody></table></div>
+    <div class="legend"><span><i class="lv1"></i>0.5–2″</span><span><i class="lv2"></i>2–5″</span><span><i class="lv3"></i>5–9″</span><span><i class="lv4"></i>9–14″</span><span><i class="lv5"></i>14″+</span><span>Highs / lows in °F · gusts in mph</span></div>
+    <p class="note">Snow totals use a snow-to-water ratio that rises as it gets colder: about 8:1 near freezing, up to 18:1 in very cold air. Snow usually falls to roughly 1,000 ft below the freezing level.</p></div>`;
+  html += `<div class="panel"><h3>Freezing level against the mountain</h3><div class="scroll">${profileSVG(r, rc, cols)}</div></div>`;
+  const s0 = (rc.snotel || []);
+  html += `<div class="grid2"><div class="panel"><h3>Measured snowpack</h3>${s0.length ? s0.map(st => `<div class="stn"><div class="label">${esc(st.name)} · ${ft(st.el)} · ${st.km} km away</div>
+      <div class="big">${inch(st.depth)}</div><dl class="kv"><dt>Snow water equivalent</dt><dd>${st.swe != null ? st.swe + "″" : "–"}</dd>
+      <dt>Change 24 h</dt><dd>${delta(st.depth, st.d1)}</dd><dt>Change 3 days</dt><dd>${delta(st.depth, st.d3)}</dd><dt>Change 7 days</dt><dd>${delta(st.depth, st.d7)}</dd><dt>Reading</dt><dd>${esc(monthDay(st.date))}</dd></dl></div>`).join("")
+      : `<p class="note">No SNOTEL station within 30 km. SNOTEL covers the western US only; see the model estimate and the resort's own snow report.</p>`}</div>
+    <div class="panel"><h3>Model snow depth by elevation</h3><dl class="kv">${bandsMeta.map(([b, lbl, el]) => `<dt>${lbl} · ${ft(el)}</dt><dd>${inch(rc.b[b].depth)}</dd>`).join("")}
+      <dt>Summit snow, last 3 days</dt><dd>${inch(past)}</dd></dl>
+      <p class="note">Weather models estimate snow on a coarse grid and often run low on groomed, snowmade terrain. Treat this as a trend, and trust measured stations first.</p></div></div>`;
+  app.innerHTML = html;
+}
+function delta(a, b) { if (a == null || b == null) return "–"; const d = a - b; return (d > 0 ? "+" : "") + d + "″"; }
+
+function profileSVG(r, rc, cols) {
+  const colW = 64, left = 70, right = 16, top = 16, bottom = 28, H = 220, W = left + right + colW * cols.length;
+  const lo = r.base - 1500, hi = r.summit + 1200;
+  const y = v => top + (H - top - bottom) * (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo));
+  const x = k => left + colW * k + colW / 2;
+  let g = "";
+  [[r.summit, "Summit"], [r.mid, "Mid"], [r.base, "Base"]].forEach(([v, l]) => { g += `<line class="bandline" x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}"/><text class="bandlbl" x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${l}</text><text x="${left - 8}" y="${y(v) + 16}" text-anchor="end">${(v / 1000).toFixed(1)}k</text>`; });
+  cols.forEach((i, k) => { const a = rc.fzlo[i], b = rc.fzhi[i]; if (a != null && b != null) g += `<rect class="fzr" x="${x(k) - 14}" width="28" y="${y(b)}" height="${Math.max(2, y(a) - y(b))}" rx="4"/>`; });
+  const pts = cols.map((i, k) => rc.fzhi[i] != null ? `${x(k)},${y(rc.fzhi[i])}` : null).filter(Boolean);
+  g += `<polyline class="fzl" points="${pts.join(" ")}"/>`;
+  cols.forEach((i, k) => {
+    const v = rc.fzhi[i]; if (v == null) return;
+    g += `<circle class="fzd" cx="${x(k)}" cy="${y(v)}" r="3.5"/>`;
+    if (v > hi) g += `<text x="${x(k)}" y="${top + 2}" text-anchor="middle">▲ ${(v / 1000).toFixed(1)}k</text>`;
+    if (v < lo) g += `<text x="${x(k)}" y="${H - bottom - 4}" text-anchor="middle">▼ ${(v / 1000).toFixed(1)}k</text>`;
+    g += `<text x="${x(k)}" y="${H - 8}" text-anchor="middle">${dayLabel(state.cond.dates[i])}</text>`;
+  });
+  return `<svg class="profile" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily freezing level range compared with base, mid and summit elevations">${g}</svg>
+  <p class="note">Orange line is the day's highest freezing level; the shaded bar is its daily range. Below the line it's cold enough to snow. Above it, expect rain or wet snow.</p>`;
+}
+
+// ---------- Settings ----------
+function renderPrefs(app) {
+  const s = state.settings;
+  const cityKnown = CITIES.some(c => c[0] === s.city);
+  app.innerHTML = `<h2 class="view-title">My settings</h2><p class="sub">These drive your trip picks. ${state.store === "local" ? "They're saved in this browser." : "This browser blocks saving, so they apply until you close the page."}</p>
+  <form class="prefs" id="prefs" novalidate>
+    <fieldset class="fs"><legend>Ski pass</legend>
+      <div class="passpick" role="radiogroup" aria-label="Ski pass">${["ikon", "epic", "indy", "none"].map(p => `<label><input type="radio" name="pass" id="p-${p}" value="${p}" ${s.pass === p ? "checked" : ""}> ${PASS_NAMES[p]}</label>`).join("")}</div>
+      <p class="note" style="grid-column:1/-1">Base and Local tiers have blackout dates and limited days at some resorts. Those resorts are tagged in your picks.</p>
+    </fieldset>
+    <fieldset class="fs"><legend>Home</legend>
+      <div class="field"><label for="p-city">Home city</label><select id="p-city">${CITIES.map(c => `<option ${c[0] === s.city ? "selected" : ""}>${esc(c[0])}</option>`).join("")}<option value="__custom" ${cityKnown ? "" : "selected"}>Other (enter coordinates)</option></select></div>
+      <div class="field"><label for="p-airport">Home airport code</label><input id="p-airport" maxlength="4" value="${esc(s.airport)}"></div>
+      <div class="field" id="f-lat" ${cityKnown ? "hidden" : ""}><label for="p-lat">Latitude</label><input id="p-lat" type="number" step="0.01" value="${s.lat}"></div>
+      <div class="field" id="f-lon" ${cityKnown ? "hidden" : ""}><label for="p-lon">Longitude</label><input id="p-lon" type="number" step="0.01" value="${s.lon}"></div>
+    </fieldset>
+    <fieldset class="fs"><legend>Travel</legend>
+      <div class="field"><label for="p-party">People</label><input id="p-party" type="number" min="1" max="12" value="${s.party}"></div>
+      <div class="field"><label for="p-rooms">Rooms / units</label><input id="p-rooms" type="number" min="1" max="6" value="${s.rooms}"></div>
+      <div class="field"><label for="p-drive">Longest drive (hours each way)</label><input id="p-drive" type="number" min="0" max="20" step="0.5" value="${s.maxDrive}"></div>
+      <div class="field"><label for="p-mpg">Car MPG</label><input id="p-mpg" type="number" min="5" max="80" value="${s.mpg}"></div>
+      <div class="field"><label for="p-gas">Gas price ($/gal)</label><input id="p-gas" type="number" min="1" max="10" step="0.05" value="${s.gas}"></div>
+      <label class="check" for="p-fly"><input type="checkbox" id="p-fly" ${s.fly ? "checked" : ""}> Fly to resorts beyond my drive limit</label>
+    </fieldset>
+    <fieldset class="fs"><legend>Usual trip</legend>
+      <div class="field"><label for="p-days">Ski days</label><input id="p-days" type="number" min="1" max="10" value="${s.days}"></div>
+      <div class="field"><label for="p-nights">Nights of lodging</label><input id="p-nights" type="number" min="0" max="14" value="${s.nights}"></div>
+      <div class="field"><label for="p-weight">Rank by (0 = best snow, 100 = best value)</label><input id="p-weight" type="range" min="0" max="100" step="5" value="${s.weight}"></div>
+    </fieldset>
+    <div class="savebar"><button class="primary" type="submit" id="p-save">Save settings</button><span id="p-msg" role="status"></span></div>
+  </form>
+  <div class="panel"><h3>How the estimates work</h3><ul class="howto">
+    <li><b>Snow score</b> (0–100): new summit snow from two days before arrival through your last day (up to 60 points), base depth (30), cold temperatures (10), minus points for strong gusts and rain at the base.</li>
+    <li><b>Driving</b>: straight-line distance × 1.25 for roads, at about 50 mph in the mountains, plus round-trip fuel at your MPG.</li>
+    <li><b>Flying</b>: fare estimated from distance (higher for small mountain airports), times your party, plus a rental car. Use "Check flights" for real fares.</li>
+    <li><b>Lodging and tickets</b>: typical nightly rates and window ticket prices per resort, in USD. Tickets are $0 when your pass covers the resort.</li>
+    <li><b>Data</b>: forecasts from Open-Meteo weather models, run at each resort's base, mid and summit elevation. Snowpack from USDA NRCS SNOTEL stations.</li></ul></div>`;
+  const city = $("#p-city");
+  city.onchange = () => { const c = CITIES.find(x => x[0] === city.value); $("#f-lat").hidden = $("#f-lon").hidden = !!c; if (c) { $("#p-lat").value = c[1]; $("#p-lon").value = c[2]; $("#p-airport").value = c[3]; } };
+  $("#p-party").onchange = () => { $("#p-rooms").value = Math.max(1, Math.ceil((+$("#p-party").value || 1) / 4)); };
+  $("#prefs").onsubmit = async ev => {
+    ev.preventDefault();
+    const num = (id, d, lo, hi) => { const v = parseFloat($(id).value); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+    const c = CITIES.find(x => x[0] === city.value);
+    const next = {
+      pass: (document.querySelector('input[name="pass"]:checked') || {}).value || "none",
+      city: c ? c[0] : "Custom location", lat: c ? c[1] : num("#p-lat", s.lat, -90, 90), lon: c ? c[2] : num("#p-lon", s.lon, -180, 180),
+      airport: ($("#p-airport").value || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) || (c ? c[3] : "DEN"),
+      party: Math.round(num("#p-party", 2, 1, 12)), rooms: Math.round(num("#p-rooms", 1, 1, 6)), maxDrive: num("#p-drive", 5, 0, 20),
+      mpg: num("#p-mpg", 28, 5, 80), gas: num("#p-gas", 3.4, 1, 10), fly: $("#p-fly").checked,
+      days: Math.round(num("#p-days", 2, 1, 10)), nights: Math.round(num("#p-nights", 2, 0, 14)), weight: num("#p-weight", 35, 0, 100), includeOff: state.settings.includeOff, amen: state.settings.amen
+    };
+    const btn = $("#p-save"), msg = $("#p-msg"); btn.disabled = true; msg.className = ""; msg.textContent = "Saving…";
+    try {
+      await saveSettings(next);
+      applySettings(next, false);
+      msg.className = "saved"; msg.textContent = state.store === "local" ? "Saved. Your picks are updated." : "Applied. This browser can't save settings.";
+    } catch (e) { msg.className = "err"; msg.textContent = "Couldn't save your settings. Check that you're signed in, then try again."; }
+    btn.disabled = false;
+  };
+}
+
+function applySettings(s, isExample) {
+  state.settings = { ...EXAMPLE, ...s }; state.isExample = isExample;
+  state.trip.days = state.settings.days; state.trip.nights = state.settings.nights;
+}
+async function saveSettings(s) {
+  if (state.store === "local") localStorage.setItem("snowline.settings", JSON.stringify(s));
+}
+
+// ---------- Boot ----------
+try { localStorage.setItem("snowline.t", "1"); localStorage.removeItem("snowline.t"); state.store = "local"; } catch (e) { state.store = "none"; }
+if (state.store === "local") {
+  try { const raw = localStorage.getItem("snowline.settings"); if (raw) applySettings(JSON.parse(raw), false); } catch (e) { /* keep example */ }
+  try { const raw = localStorage.getItem("snowline.cond"); if (raw) { state.cond = JSON.parse(raw); state.condStatus = "ok"; } } catch (e) { /* no cache */ }
+}
+state.settingsReady = true;
+window.addEventListener("hashchange", () => { window.scrollTo(0, 0); render(); });
+$("#refresh-btn").onclick = () => loadConditions();
+render();
+loadConditions();
+setInterval(setStatus, 60000);
+document.addEventListener("visibilitychange", () => { // refresh when you come back to a page left open for a while
+  if (document.visibilityState === "visible" && state.cond && Date.now() - new Date(state.cond.updatedAt).getTime() > 60 * 60000) loadConditions();
+});
+</script>
+</body>
+</html>
