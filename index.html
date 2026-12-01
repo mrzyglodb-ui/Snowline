@@ -114,6 +114,23 @@ input[type="checkbox"] { width: auto; accent-color: var(--accent); }
 .links a { color: var(--accent); font-weight: 600; }
 .scorebar { height: 6px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; width: 120px; display: inline-block; vertical-align: middle; }
 .scorebar i { display: block; height: 100%; background: var(--accent); }
+.t-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; }
+.t-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; display: flex; align-items: center; gap: 10px; }
+.t-ring { width: 38px; height: 38px; flex: 0 0 38px; display: block; }
+.t-ring.lg { width: 52px; height: 52px; flex: 0 0 52px; }
+.t-ring circle { fill: none; stroke-width: 3.6; }
+.t-ring .tr-bg { stroke: var(--line); }
+.t-ring .tr-fg { stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.t-ring text { font-family: var(--display); font-weight: 700; font-size: 11px; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.t-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.t-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12px; }
+.t-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.t-cnt { font-weight: 700; color: var(--ink); white-space: nowrap; }
+.t-track { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.t-fill { display: block; height: 100%; border-radius: 3px; }
+.t-sub { font-size: 11px; color: var(--muted); }
+.m-mini { width: 36px; height: 5px; border-radius: 3px; background: var(--line); display: inline-block; overflow: hidden; vertical-align: middle; margin: 0 3px; }
+.m-mini i { display: block; height: 100%; border-radius: 3px; }
 .more { margin-top: 12px; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
@@ -671,10 +688,6 @@ function pickCard(e, i) {
   ].filter(Boolean).join(" ");
   const vb = `https://www.vrbo.com/search?` + new URLSearchParams({ destination: place, startDate: checkIn, endDate: checkOut, adults: guests });
   const dr = `https://www.google.com/maps/dir/?api=1&origin=${s.lat},${s.lon}&destination=${r.lat},${r.lon}`;
-  const trStats = !tr ? "" : (tr.liftsOpen === 0 && tr.runsOpen === 0)
-    ? `<span>Operating <b>Closed</b>${tr.openingDate ? ` (opens ${esc(monthDay(tr.openingDate))})` : ""}</span>`
-    : `<span>Lifts <b>${tr.liftsOpen}${tr.liftsTotal != null ? "/" + tr.liftsTotal : ""}</b></span>
-       <span>Runs <b>${tr.runsOpen}${tr.runsTotal != null ? "/" + tr.runsTotal : ""}</b>${tr.percentOpen != null ? ` (${tr.percentOpen}%)` : ""}</span>${tr.acresOpen != null ? `<span><b>${tr.acresOpen.toLocaleString("en-US")}</b> acres open</span>` : ""}`;
   return `<article class="pick${i === 0 ? " first" : ""}">
     <div class="rank">${i + 1}</div>
     <div><h3><a href="#resort-${r.id}">${esc(r.name)}</a><span class="where">${esc(r.region)} · ${ft(r.base)}–${ft(r.summit)}</span></h3></div>
@@ -684,18 +697,18 @@ function pickCard(e, i) {
         <span><b>${inch(e.fresh)}</b> new at summit</span>
         <span><b>${inch(e.freshMid)}</b> at mid</span>
         <span>Base <b>${inch(e.base.depth)}</b> <span class="where">${esc(e.base.src)}</span></span>
-        ${trStats}
         ${e.hiAvg != null ? `<span>Summit highs ~<b>${Math.round(e.hiAvg)}°F</b></span>` : ""}
         <span title="Snow score out of 100">Snow <span class="scorebar"><i style="width:${Math.round(e.score)}%"></i></span> ${Math.round(e.score)}</span>
       </div>
       <div class="chips">${chips.join("")}</div>
+      ${renderTerrainGraphic(tr, false)}
       <div class="costs">
         <div><span>${c.mode === "drive" ? "Drive" : "Fly"}</span>${money(c.travel)} <small class="where">${esc(c.detail)}</small></div>
         <div><span>Lodging</span>${money(c.lodging)} <small class="where">~${money(c.nightly)}/night × ${t.nights}${c.rooms > 1 ? " × " + c.rooms + " rooms" : ""} ${esc(lodgingSummaryText(c, t))}</small><button type="button" class="linkbtn" data-places="${r.id}">See all places →</button></div>
         <div><span>Lift tickets</span>${e.onPass ? "On your pass" : money(c.tickets) + ` <small class="where">~${money(r.ticket)}/day</small>`}</div>
       </div>
       ${renderInlineLodging(r, c, { checkIn, checkOut, guests }, t.nights)}
-      <div class="links">${c.mode === "fly" ? `<a href="${fl}" target="_blank" rel="noopener">Check flights</a>` : `<a href="${dr}" target="_blank" rel="noopener">Directions</a>`}<a href="${ht}" target="_blank" rel="noopener">Hotels</a><a href="${ab}" target="_blank" rel="noopener">Airbnb</a><a href="${vb}" target="_blank" rel="noopener">Vrbo</a>${tr && tr.officialUrl ? `<a href="${esc(tr.officialUrl)}" target="_blank" rel="noopener">Lift & trail status</a>` : ""}<a href="#resort-${r.id}">Elevation forecast</a></div>${amenNote ? `<p class="amen-note">${esc(amenNote)}</p>` : ""}
+      <div class="links">${c.mode === "fly" ? `<a href="${fl}" target="_blank" rel="noopener">Check flights</a>` : `<a href="${dr}" target="_blank" rel="noopener">Directions</a>`}<a href="${ht}" target="_blank" rel="noopener">Hotels</a><a href="${ab}" target="_blank" rel="noopener">Airbnb</a><a href="${vb}" target="_blank" rel="noopener">Vrbo</a>${tr && (tr.officialUrl || tr.reportUrl) ? `<a href="${esc(tr.officialUrl || tr.reportUrl)}" target="_blank" rel="noopener">Lift & trail status</a>` : ""}<a href="#resort-${r.id}">Elevation forecast</a></div>${amenNote ? `<p class="amen-note">${esc(amenNote)}</p>` : ""}
     </div>
   </article>`;
 }
@@ -729,8 +742,8 @@ function renderMountains(app) {
     .sort((a, b) => b.n3 - a.n3 || b.n10 - a.n10);
   html += `<div class="rlist"><div class="hd label"><span>Resort</span><span class="num">72 h</span><span class="num">10 day</span><span class="num c4">Base</span></div>
     ${rows.map(x => {
-      const trTxt = terrainStatsText(resortTerrain(x.r.id));
-      return `<a href="#resort-${x.r.id}"><span class="nm"><b>${esc(x.r.name)}</b><small>${esc(x.r.region)} · ${x.r.passes.map(p => PASS_NAMES[p]).join(", ")}${trTxt ? " · " + esc(trTxt) : ""}</small></span><span class="num">${inch(x.n3)}</span><span class="num">${inch(x.n10)}</span><span class="num c4">${inch(x.base)}</span></a>`;
+      const trHtml = terrainRowHTML(resortTerrain(x.r.id));
+      return `<a href="#resort-${x.r.id}"><span class="nm"><b>${esc(x.r.name)}</b><small>${esc(x.r.region)} · ${x.r.passes.map(p => PASS_NAMES[p]).join(", ")}${trHtml ? " · " + trHtml : ""}</small></span><span class="num">${inch(x.n3)}</span><span class="num">${inch(x.n10)}</span><span class="num c4">${inch(x.base)}</span></a>`;
     }).join("") || `<div class="empty"><b>No resorts match</b>Clear the search or pick another pass.</div>`}
   </div>`;
   app.innerHTML = html; bindMountains();
@@ -746,7 +759,9 @@ function renderResort(app, id) {
   let html = `<a class="back" href="#mountains">← All mountains</a><h2 class="view-title">${esc(r.name)}</h2>
   <p class="sub">${esc(r.region)} · ${r.passes.map(p => PASS_NAMES[p]).join(", ")}${r.note ? " · " + esc(r.note) : ""} · ${ft(r.summit - r.base)} vertical</p>`;
   if (tr) {
-    html += `<div class="panel"><h3>Operating lifts &amp; terrain</h3><dl class="kv">
+    html += `<div class="panel"><h3>Operating lifts &amp; terrain</h3>
+      <div style="margin-bottom:10px">${renderTerrainGraphic(tr, true)}</div>
+      <dl class="kv">
       <dt>Status</dt><dd>${esc(tr.status)}</dd>
       <dt>Lifts operating</dt><dd>${tr.liftsOpen}${tr.liftsTotal != null ? " / " + tr.liftsTotal : ""}</dd>
       <dt>Runs operating</dt><dd>${tr.runsOpen}${tr.runsTotal != null ? " / " + tr.runsTotal : ""}${tr.percentOpen != null ? " (" + tr.percentOpen + "%)" : ""}</dd>
@@ -939,9 +954,9 @@ function togglePickPlace(resortId, placeKey) {
   else { state.selectedPlace[resortId] = placeKey; delete state.listingRates[resortId]; }
   render();
 }
-async function loadLodging() {
+async function loadLodging(force) {
   try {
-    const res = await fetch("lodging.json");
+    const res = await fetch(force ? "lodging.json?t=" + Date.now() : "lodging.json", force ? { cache: "no-cache" } : undefined);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
     if (data && data.resorts) {
@@ -958,14 +973,66 @@ async function loadLodging() {
 function resortTerrain(id) {
   return state.terrain && state.terrain.resorts ? state.terrain.resorts[id] || null : null;
 }
-function terrainStatsText(tr) {
-  if (!tr) return "";
-  if (tr.liftsOpen === 0 && tr.runsOpen === 0) return "Closed" + (tr.openingDate ? " · opens " + monthDay(tr.openingDate) : "");
-  return `${tr.liftsOpen}${tr.liftsTotal != null ? "/" + tr.liftsTotal : ""} lifts · ${tr.runsOpen}${tr.runsTotal != null ? "/" + tr.runsTotal : ""} runs${tr.percentOpen != null ? " (" + tr.percentOpen + "%)" : ""}`;
+function pctOf(open, total, fallbackPct) {
+  if (total != null && total > 0) return Math.max(0, Math.min(100, Math.round(100 * open / total)));
+  if (fallbackPct != null) return Math.max(0, Math.min(100, Math.round(fallbackPct)));
+  return open > 0 ? 100 : 0;
 }
-async function loadTerrain() {
+function tierColor(pct, openCount) {
+  if (pct >= 45) return "var(--good)";
+  if (pct >= 15) return "var(--accent)";
+  if (pct > 0 || openCount > 0) return "var(--warn)";
+  return "var(--muted)";
+}
+function ringSVG(pct, color, lg) {
+  return `<svg class="t-ring${lg ? " lg" : ""}" viewBox="0 0 36 36" aria-hidden="true">
+    <circle class="tr-bg" cx="18" cy="18" r="15.9155"/>
+    ${pct > 0 ? `<circle class="tr-fg" cx="18" cy="18" r="15.9155" stroke="${color}" stroke-dasharray="${pct} ${100 - pct}"/>` : ""}
+    <text x="18" y="18">${pct}%</text>
+  </svg>`;
+}
+function renderTerrainGraphic(tr, lg) {
+  if (!tr) return "";
+  const closed = tr.liftsOpen === 0 && tr.runsOpen === 0;
+  const lPct = pctOf(tr.liftsOpen, tr.liftsTotal, null);
+  const rPct = pctOf(tr.runsOpen, tr.runsTotal, tr.percentOpen);
+  const lCol = tierColor(lPct, tr.liftsOpen), rCol = tierColor(rPct, tr.runsOpen);
+  const lCnt = tr.liftsOpen + (tr.liftsTotal != null ? " / " + tr.liftsTotal : "");
+  const rCnt = tr.runsOpen + (tr.runsTotal != null ? " / " + tr.runsTotal : "");
+  const lSub = closed ? (tr.openingDate ? "Closed · opens " + monthDay(tr.openingDate) : "Closed right now") : (tr.status !== "Open" ? tr.status : "Operating today");
+  const rSub = closed ? "0% terrain open" : (tr.acresOpen != null ? tr.acresOpen.toLocaleString("en-US") + " acres open" : (tr.updated ? "Updated " + monthDay(tr.updated) : "Terrain open"));
+  return `<div class="t-bars" aria-label="Operating lifts and runs">
+    <div class="t-card">${ringSVG(lPct, lCol, lg)}<div class="t-meta"><div class="t-top"><span class="t-lbl">Lifts open</span><span class="t-cnt">${esc(lCnt)}</span></div><div class="t-track"><i class="t-fill" style="width:${lPct}%;background:${lCol}"></i></div><div class="t-sub">${esc(lSub)}</div></div></div>
+    <div class="t-card">${ringSVG(rPct, rCol, lg)}<div class="t-meta"><div class="t-top"><span class="t-lbl">Runs open</span><span class="t-cnt">${esc(rCnt)}</span></div><div class="t-track"><i class="t-fill" style="width:${rPct}%;background:${rCol}"></i></div><div class="t-sub">${esc(rSub)}</div></div></div>
+  </div>`;
+}
+function terrainRowHTML(tr) {
+  if (!tr) return "";
+  if (tr.liftsOpen === 0 && tr.runsOpen === 0) return "Closed" + (tr.openingDate ? " · opens " + esc(monthDay(tr.openingDate)) : "");
+  const lPct = pctOf(tr.liftsOpen, tr.liftsTotal, null), rPct = pctOf(tr.runsOpen, tr.runsTotal, tr.percentOpen);
+  const lCol = tierColor(lPct, tr.liftsOpen), rCol = tierColor(rPct, tr.runsOpen);
+  return `Lifts ${tr.liftsOpen}${tr.liftsTotal != null ? "/" + tr.liftsTotal : ""} <span class="m-mini" title="${lPct}% lifts open"><i style="width:${lPct}%;background:${lCol}"></i></span>${lPct}% · Runs ${tr.runsOpen}${tr.runsTotal != null ? "/" + tr.runsTotal : ""} <span class="m-mini" title="${rPct}% runs open"><i style="width:${rPct}%;background:${rCol}"></i></span>${rPct}%`;
+}
+async function loadTerrain(force) {
+  const api = lodgingApi();
+  if (api) {
+    try {
+      const res = await fetch(api.replace(/\/?$/, "/") + "?terrain=1" + (force ? "&t=" + Date.now() : ""), force ? { cache: "no-cache" } : undefined);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.resorts) {
+          const prev = (state.terrain && state.terrain.resorts) || {};
+          Object.keys(data.resorts).forEach(id => { if (!data.resorts[id].officialUrl && prev[id] && prev[id].officialUrl) data.resorts[id].officialUrl = prev[id].officialUrl; });
+          state.terrain = data; state.terrainStatus = "ok";
+          try { localStorage.setItem("snowline.terrain", JSON.stringify({ at: Date.now(), data })); } catch (e) { /* storage full */ }
+          render();
+          return;
+        }
+      }
+    } catch (e) { /* fall back to terrain.json */ }
+  }
   try {
-    const res = await fetch("terrain.json");
+    const res = await fetch(force ? "terrain.json?t=" + Date.now() : "terrain.json", force ? { cache: "no-cache" } : undefined);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
     if (data && data.resorts) {
@@ -1089,7 +1156,7 @@ if (state.store === "local") {
 }
 state.settingsReady = true;
 window.addEventListener("hashchange", () => { window.scrollTo(0, 0); render(); });
-$("#refresh-btn").onclick = () => { loadConditions(); loadTerrain(); loadLodging(); };
+$("#refresh-btn").onclick = () => { loadConditions(); loadTerrain(true); loadLodging(true); };
 document.querySelectorAll("#places [data-kind]").forEach(b => b.onclick = () => { if (state.sheet) { state.sheet = { ...state.sheet, kind: b.dataset.kind }; loadPlaces(); } });
 $("#pl-close").onclick = () => $("#places").close();
 $("#places").addEventListener("close", () => { state.sheet = null; });

@@ -30,6 +30,60 @@ export default {
     if (!ALLOWED_ORIGINS.includes(origin)) return reply({ error: "This service only answers the SnowLine app." }, 403);
 
     const u = new URL(request.url), p = u.searchParams;
+    const cache = caches.default;
+
+    if (p.get("terrain") === "1") {
+      const tKey = new Request("https://snowline-cache/?terrain=1");
+      const tHit = await cache.match(tKey);
+      if (tHit) { const body = await tHit.json(); return reply({ ...body, cached: true }); }
+      const slugs = {
+        vail: "colorado/vail", breck: "colorado/breckenridge", keystone: "colorado/keystone", beaver: "colorado/beaver-creek",
+        cb: "colorado/crested-butte-mountain-resort", telluride: "colorado/telluride", parkcity: "utah/park-city-mountain-resort",
+        heavenly: "california/heavenly-mountain-resort", whistler: "british-columbia/whistler-blackcomb", stevens: "washington/stevens-pass-resort",
+        stowe: "vermont/stowe-mountain-resort", aspen: "colorado/aspen-snowmass", jackson: "wyoming/jackson-hole",
+        bigsky: "montana/big-sky-resort", alta: "utah/alta-ski-area", snowbird: "utah/snowbird", steamboat: "colorado/steamboat",
+        winterpark: "colorado/winter-park-resort", copper: "colorado/copper-mountain-resort", abasin: "colorado/arapahoe-basin-ski-area",
+        mammoth: "california/mammoth-mountain-ski-area", palisades: "california/palisades-tahoe", taos: "new-mexico/taos-ski-valley",
+        sunvalley: "idaho/sun-valley", crystal: "washington/crystal-mountain-wa", killington: "vermont/killington-resort",
+        sunshine: "alberta/banff-sunshine", louise: "alberta/lake-louise", revelstoke: "british-columbia/revelstoke-mountain",
+        jay: "vermont/jay-peak", bolton: "vermont/bolton-valley", mission: "washington/mission-ridge", whitepass: "washington/white-pass",
+        brundage: "idaho/brundage-mountain-resort", sunlight: "colorado/sunlight-mountain-resort", castle: "alberta/castle-mountain",
+      };
+      const pair = (html, lbl) => {
+        const m = html.match(new RegExp(`>${lbl}</div>\\s*<div[^>]*>\\s*<span>([^<]+)</span>`, "i"));
+        if (!m) return [null, null];
+        const t = m[1].replace(/,/g, "").trim(), pm = t.match(/(\d+)\s*\/\s*(\d+)/);
+        if (pm) return [+pm[1], +pm[2]];
+        const sm = t.match(/(\d+)/);
+        return sm ? [+sm[1], null] : [null, null];
+      };
+      const one = (html, lbl) => {
+        const m = html.match(new RegExp(`>${lbl}</div>\\s*<div[^>]*>\\s*<span>([^<]+)</span>`, "i"));
+        const sm = m && m[1].replace(/,/g, "").match(/(\d+)/);
+        return sm ? +sm[1] : null;
+      };
+      const entries = await Promise.all(Object.entries(slugs).map(async ([rid, slug]) => {
+        const reportUrl = `https://www.onthesnow.com/${slug}/skireport`;
+        try {
+          const r = await fetch(reportUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
+          const html = await r.text();
+          const [lo, lt] = pair(html, "Lifts Open"), [ro, rt] = pair(html, "Runs Open");
+          const ao = one(html, "Acres Open"), po = one(html, "Percent open");
+          const stM = html.match(/"name":"Resort status","value":"([^"]+)"/);
+          const opM = html.match(/"name":"Projected season opening date","value":"([^"]+)"/);
+          const upM = html.match(/"name":"Last snow report update","value":"([^"]+)"/);
+          const liftsOpen = lo ?? 0, runsOpen = ro ?? 0;
+          const status = (liftsOpen === 0 && runsOpen === 0) ? "Closed" : ((stM && stM[1]) || "Open");
+          const percentOpen = po ?? (rt > 0 ? Math.round(100 * runsOpen / rt) : null);
+          return [rid, { status, liftsOpen, liftsTotal: lt, runsOpen, runsTotal: rt, acresOpen: ao, percentOpen, openingDate: opM ? opM[1] : null, updated: upM ? upM[1] : null, reportUrl }];
+        } catch (e) { return [rid, null]; }
+      }));
+      const resorts = Object.fromEntries(entries.filter(([, v]) => v));
+      const body = { updatedAt: new Date().toISOString(), resorts };
+      ctx.waitUntil(cache.put(tKey, new Response(JSON.stringify(body), { headers: { "Cache-Control": "max-age=1800" } })));
+      return reply(body);
+    }
+
     const q = (p.get("q") || "").trim().slice(0, 120);
     const checkIn = p.get("check_in") || "", checkOut = p.get("check_out") || "";
     const adults = Math.min(12, Math.max(1, parseInt(p.get("adults") || "2", 10) || 2));
@@ -41,7 +95,6 @@ export default {
 
     // Serve repeat searches from Cloudflare's cache
     const cacheKey = new Request(`https://snowline-cache/?${new URLSearchParams({ q, locationKey, checkIn, checkOut, adults, rentals, amenities })}`);
-    const cache = caches.default;
     const hit = await cache.match(cacheKey);
     if (hit) { const body = await hit.json(); return reply({ ...body, cached: true }); }
 
