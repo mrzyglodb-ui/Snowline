@@ -2,7 +2,7 @@
 
 A personal ski app: forecasts at each resort's base, mid and summit elevation, measured snowpack, and trip picks ranked by your pass (Ikon, Epic or Indy), snow and estimated trip cost.
 
-**Open it:** https://mrzyglodb-ui.github.io/snowline/
+**Open it:** https://mrzyglodb-ui.github.io/Snowline/
 On iPhone, open the link in Safari and tap **Share → Add to Home Screen**.
 
 ## How it works
