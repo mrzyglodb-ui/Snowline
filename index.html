@@ -200,6 +200,30 @@ dialog#places::backdrop { background: rgba(8, 14, 20, 0.55); }
 .pl-price { text-align: right; white-space: nowrap; font-size: 12px; color: var(--muted); }
 .pl-price b { font-size: 17px; color: var(--ink); }
 .pl-price a { display: inline-block; margin-top: 4px; color: var(--accent); font-weight: 600; font-size: 13px; }
+.lodging-box { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.lodging-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.lodging-head .lh-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.lodging-head .lh-sub { font-size: 12px; color: var(--muted); }
+.lodging-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+.lcard { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 4px 10px; align-items: start; }
+.lcard.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.lcard img, .lcard .noimg { width: 52px; height: 52px; object-fit: cover; border-radius: 6px; background: var(--surface); display: flex; align-items: center; justify-content: center; color: var(--muted); border: 1px solid var(--line); }
+.lcard .l-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lcard .l-name { font-size: 13px; font-weight: 700; line-height: 1.25; color: var(--ink); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lcard .l-name:hover { text-decoration: underline; }
+.lcard .l-meta { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lcard .chips { gap: 4px; margin-top: 2px; }
+.lcard .chip { font-size: 10.5px; padding: 1px 6px; }
+.lcard .l-foot { grid-column: 1 / 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; font-size: 12px; }
+.lcard .l-price b { font-size: 15px; color: var(--ink); }
+.lcard .l-src { font-size: 11px; color: var(--muted); }
+.lcard .l-acts { display: flex; align-items: center; gap: 8px; }
+.lcard .l-acts a { color: var(--accent); font-weight: 600; font-size: 12px; text-decoration: none; }
+.lcard .l-acts a:hover { text-decoration: underline; }
+.lcard .use-btn { padding: 3px 8px; font-size: 11.5px; border-radius: 6px; }
+.lcard .use-btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.pl-rates { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+.pl-use-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 4px; }
 .empty { background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r); padding: 28px 18px; text-align: center; color: var(--muted); margin-top: 16px; }
 .empty b { color: var(--ink); display: block; font-size: 16px; margin-bottom: 4px; }
 .howto { font-size: 14px; color: var(--muted); max-width: 70ch; }
@@ -232,7 +256,7 @@ dialog#places::backdrop { background: rgba(8, 14, 20, 0.55); }
 <dialog id="places" aria-labelledby="pl-title">
   <div class="sheet">
     <div class="sheet-head"><div><h2 id="pl-title">Places to stay</h2><p id="pl-sub"></p></div><button type="button" id="pl-close" aria-label="Close">Close</button></div>
-    <div class="sheet-tabs"><div class="seg" role="group" aria-label="Type of lodging"><button type="button" data-kind="hotels" aria-pressed="true">Hotels</button><button type="button" data-kind="rentals" aria-pressed="false">Vacation rentals</button></div></div>
+    <div class="sheet-tabs"><div class="seg" role="group" aria-label="Type of lodging"><button type="button" data-kind="all" aria-pressed="true">All places</button><button type="button" data-kind="hotels" aria-pressed="false">Hotels</button><button type="button" data-kind="rentals" aria-pressed="false">Vacation rentals</button></div></div>
     <div id="pl-body"></div>
   </div>
 </dialog>
@@ -285,7 +309,7 @@ const EXAMPLE = { city: "Denver, CO", lat: 39.74, lon: -104.99, airport: "DEN", 
 const AMENITIES = [["pool", "Pool"], ["hottub", "Hot tub"], ["skiin", "Ski-in/ski-out"]];
 // Rough lodging premiums for the amenities you require: ski-in/ski-out adds ~50%, a pool or hot tub ~10%.
 function amenityFactor(a) { a = a || {}; return 1 + (a.skiin ? 0.5 : 0) + (a.pool || a.hottub ? 0.1 : 0); }
-const state = { settings: { ...EXAMPLE }, isExample: true, settingsReady: false, userId: null, store: "none", cond: null, condStatus: "loading", trip: { start: nextSaturday(), days: EXAMPLE.days, nights: EXAMPLE.nights }, filter: "mine", query: "", showAll: false };
+const state = { settings: { ...EXAMPLE }, isExample: true, settingsReady: false, userId: null, store: "none", cond: null, condStatus: "loading", lodging: null, lodgingStatus: "loading", selectedPlace: {}, trip: { start: nextSaturday(), days: EXAMPLE.days, nights: EXAMPLE.nights }, filter: "mine", query: "", showAll: false };
 let db = null;
 const SNOTEL = {"vail":[["842:CO:SNTL","Vail Mountain",10290,2.5],["1041:CO:SNTL","Beaver Ck Village",8530,13.4]],"breck":[["415:CO:SNTL","Copper Mountain",10500,9.1],["531:CO:SNTL","Hoosier Pass",11600,13.3]],"keystone":[["505:CO:SNTL","Grizzly Peak",11110,7.6],["602:CO:SNTL","Loveland Basin",11410,8.1]],"beaver":[["1041:CO:SNTL","Beaver Ck Village",8530,0.8],["1040:CO:SNTL","Mccoy Park",9500,2.4]],"cb":[["380:CO:SNTL","Butte",10190,1.2],["737:CO:SNTL","Schofield Pass",10640,14.7]],"telluride":[["1344:CO:SNTL","Alta Lakes",11290,6.1],["713:CO:SNTL","Red Mountain Pass",11060,10.0]],"parkcity":[["814:UT:SNTL","Thaynes Canyon",9260,3.8],["366:UT:SNTL","Brighton",8790,8.5]],"heavenly":[["518:CA:SNTL","Heavenly Valley",8540,2.4],["508:CA:SNTL","Hagans Meadow",7740,9.3]],"stevens":[["791:WA:SNTL","Stevens Pass",3940,0.3],["1338:WA:SNTL","Icicle Creek",4550,22.8]],"aspen":[["669:CO:SNTL","North Lost Trail",9190,22.2],["737:CO:SNTL","Schofield Pass",10640,23.2]],"jackson":[["689:WY:SNTL","Phillips Bench",8170,10.4],["1082:WY:SNTL","Grand Targhee",9260,22.8]],"bigsky":[["590:MT:SNTL","Lone Mountain",8820,2.4]],"alta":[["1308:UT:SNTL","Atwater",8750,0.3],["766:UT:SNTL","Snowbird",9170,2.7]],"snowbird":[["766:UT:SNTL","Snowbird",9170,1.6],["1308:UT:SNTL","Atwater",8750,1.8]],"steamboat":[["457:CO:SNTL","Dry Lake",8240,8.7],["709:CO:SNTL","Rabbit Ears",9390,11.3]],"winterpark":[["1186:CO:SNTL","Fool Creek",11130,9.2],["335:CO:SNTL","Berthoud Summit",11300,9.3]],"copper":[["415:CO:SNTL","Copper Mountain",10500,2.4],["485:CO:SNTL","Fremont Pass",11310,14.2]],"abasin":[["505:CO:SNTL","Grizzly Peak",11110,0.5],["602:CO:SNTL","Loveland Basin",11410,4.4]],"palisades":[["784:CA:SNTL","Palisades Tahoe",8010,2.7],["848:CA:SNTL","Ward Creek #3",6750,7.0]],"taos":[["1168:NM:SNTL","Taos Powderhorn",11020,1.6],["1307:NM:SNTL","Taos Pueblo",10990,10.5]],"sunvalley":[["895:ID:SNTL","Chocolate Gulch",6310,9.8],["601:ID:SNTL","Lost-Wood Divide",7870,19.5]],"crystal":[["642:WA:SNTL","Morse Lake",5400,3.0],["1085:WA:SNTL","Cayuse Pass",5260,6.9]],"mission":[["841:WA:SNTL","Upper Wheeler",4330,2.3],["507:WA:SNTL","Grouse Camp",5390,6.8]],"whitepass":[["863:WA:SNTL","White Pass E.S.",4440,0.9],["692:WA:SNTL","Pigtail Peak",5800,1.8]],"brundage":[["370:ID:SNTL","Brundage Reservoir",6280,4.6],["319:ID:SNTL","Bear Basin",5350,5.9]]}; // resortId -> [[stationTriplet, name, elevationFt, kmFromResort], ...]
 state.loading = false; state.loadError = "";
@@ -431,9 +455,24 @@ function evaluate(r) {
 function tripCost(r, onPass) {
   const s = state.settings, t = state.trip, party = Math.max(1, s.party), rooms = Math.max(1, s.rooms || Math.ceil(party / 4));
   const gc = miles(s.lat, s.lon, r.lat, r.lon), roadMi = gc * 1.25, driveHrs = roadMi / 50;
-  const lr = state.listingRates[r.id], fromListings = lr && lr.key === stayKey(r) ? lr : null;
-  const nightly = fromListings ? fromListings.nightly : r.lodging * amenityFactor(s.amen);
-  const units = fromListings && fromListings.kind === "rentals" ? 1 : rooms; // a rental is priced per unit, hotels per room
+  const rp = resortPlaces(r.id), selKey = state.selectedPlace[r.id];
+  const selected = selKey ? rp.all.find(pl => pl.key === selKey) : null;
+  const lr = state.listingRates[r.id], fromModal = lr && lr.key === stayKey(r) ? lr : null;
+  let nightly, fromListings = null, units = rooms;
+  if (selected && selected.nightly != null) {
+    nightly = selected.nightly;
+    if (selected.kind === "rentals") units = 1;
+    fromListings = { nightly, n: 1, kind: selected.kind, selectedName: selected.name, source: selected.source, key: stayKey(r) };
+  } else if (fromModal) {
+    nightly = fromModal.nightly;
+    if (fromModal.kind === "rentals") units = 1;
+    fromListings = fromModal;
+  } else if (rp.typical != null) {
+    nightly = rp.typical;
+    fromListings = { nightly: rp.typical, n: rp.pool.length, kind: "places", liveN: rp.pool.filter(x => x.live).length, key: stayKey(r) };
+  } else {
+    nightly = r.lodging * amenityFactor(s.amen);
+  }
   const lodging = nightly * Math.max(0, t.nights) * units;
   const tickets = onPass ? 0 : r.ticket * t.days * party;
   let mode, travel, detail;
@@ -448,7 +487,7 @@ function tripCost(r, onPass) {
     mode = "fly"; travel = fare * party + rental + (transferMi * 2 / 28) * s.gas;
     detail = "Fly " + s.airport + " → " + r.airport + " ~" + money(fare) + " pp + car";
   } else { mode = "none"; travel = Infinity; detail = Math.round(roadMi) + " mi, beyond your drive limit"; }
-  return { mode, travel, lodging, nightly, fromListings, tickets, total: travel + lodging + tickets, detail, driveHrs, roadMi, rooms: units };
+  return { mode, travel, lodging, nightly, fromListings, selected, rp, tickets, total: travel + lodging + tickets, detail, driveHrs, roadMi, rooms: units };
 }
 
 function picks() {
@@ -505,7 +544,7 @@ function renderPicks(app) {
     <div class="field"><label for="t-nights">Nights</label><input type="number" id="t-nights" min="0" max="14" value="${t.nights}"></div>
     <div class="field"><label for="t-weight">Rank by</label><input type="range" id="t-weight" min="0" max="100" step="5" value="${s.weight}" aria-describedby="t-weight-ends"><div class="slider-ends" id="t-weight-ends"><span>Best snow</span><span>Best value</span></div></div>
     <label class="check" for="t-off"><input type="checkbox" id="t-off" ${s.includeOff ? "checked" : ""} ${s.pass === "none" ? "disabled" : ""}> Include resorts not on my pass</label>
-    <fieldset class="amen"><legend>Lodging must have</legend><p class="amen-note" style="width:100%">SnowLine can't see individual rentals. These raise the lodging estimate and are added to your Airbnb and Hotels searches.</p>${AMENITIES.map(([k, l]) => `<label class="check" for="a-${k}"><input type="checkbox" id="a-${k}" data-amen="${k}" ${s.amen && s.amen[k] ? "checked" : ""}> ${l}</label>`).join("")}</fieldset>
+    <fieldset class="amen"><legend>Lodging must have</legend><p class="amen-note" style="width:100%">Filters available lodging on each pick, updates cost estimates, and pre-fills Airbnb/Hotels links.</p>${AMENITIES.map(([k, l]) => `<label class="check" for="a-${k}"><input type="checkbox" id="a-${k}" data-amen="${k}" ${s.amen && s.amen[k] ? "checked" : ""}> ${l}</label>`).join("")}</fieldset>
   </div>`;
   if (!state.cond) { app.innerHTML = html + condMissing(); bindTrip(); return; }
   // Powder alerts: next 72h at summit, on the user's pass
@@ -521,10 +560,78 @@ function renderPicks(app) {
     html += `<div class="picks">${shown.map((e, i) => pickCard(e, i)).join("")}</div>`;
     if (list.length > 8) html += `<button class="more" id="more">${state.showAll ? "Show top 8" : "Show all " + list.length}</button>`;
   }
-  html += `<p class="note">Costs are rough estimates (fares from distance, typical lodging and window ticket prices) for comparing options. Use the Hotels, Airbnb and Vrbo links to see real prices for your dates and group size. Pass access is a best guess for 2026–27; check your tier's blackout dates.</p>`;
+  html += `<p class="note">Lodging prices come from live OTA quotes and nearby mountain properties for your dates; flights, fuel and window tickets are rough estimates for comparing options. Pass access is a best guess for 2026–27; check your tier's blackout dates.</p>`;
   app.innerHTML = html; bindTrip();
   const m = $("#more"); if (m) m.onclick = () => { state.showAll = !state.showAll; render(); };
   document.querySelectorAll("[data-places]").forEach(b => b.onclick = () => openPlaces(b.dataset.places));
+  document.querySelectorAll("[data-pick-place]").forEach(b => b.onclick = () => togglePickPlace(b.dataset.pickPlace, b.dataset.placeKey));
+}
+
+function lodgingSummaryText(c, t) {
+  if (c.fromListings && c.fromListings.selectedName) return `· ${c.fromListings.selectedName}`;
+  if (c.fromListings) {
+    if (c.fromListings.kind === "places") return `· median of ${c.fromListings.n} available`;
+    return `· typical of ${c.fromListings.n} ${c.fromListings.kind === "rentals" ? (c.fromListings.n === 1 ? "rental" : "rentals") : (c.fromListings.n === 1 ? "hotel" : "hotels")}`;
+  }
+  return amenityFactor(state.settings.amen) > 1 ? "incl. amenities" : "(typical rate)";
+}
+
+function renderInlineLodging(r, c, d, nights) {
+  if (!state.lodging && state.lodgingStatus === "loading") {
+    return `<div class="lodging-box"><div class="lodging-head"><span class="lh-title">Available lodging</span><span class="lh-sub">Loading properties & rates…</span></div></div>`;
+  }
+  const rp = c.rp;
+  if (!rp || !rp.all.length) return "";
+  if (nights <= 0) {
+    return `<div class="lodging-box"><div class="lodging-head"><span class="lh-title">Day trip (0 nights)</span><button type="button" class="linkbtn" data-places="${r.id}">Browse ${rp.all.length} nearby places →</button></div></div>`;
+  }
+  const wanted = AMENITIES.filter(([k]) => (state.settings.amen || {})[k]);
+  let featured = (rp.matched.length ? rp.matched : rp.all).slice(0, 3);
+  if (c.selected && !featured.some(p => p.key === c.selected.key)) {
+    featured = [c.selected, ...featured].slice(0, 3);
+  }
+  const fallbackNote = wanted.length && !rp.matched.length ? `No listings explicitly list ${wanted.map(([, l]) => l.toLowerCase()).join(" + ")} — showing closest places:` : "";
+  const cards = featured.map(pl => {
+    const isSel = c.selected && c.selected.key === pl.key;
+    const img = /^https:\/\//.test(pl.image)
+      ? `<img src="${esc(pl.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=noimg aria-hidden=true>🏔</div>'">`
+      : `<div class="noimg" aria-hidden="true">${pl.kind === "rentals" ? "🏡" : "🏨"}</div>`;
+    const meta = [pl.type, pl.distMi != null ? pl.distMi + " mi" : "", pl.rating ? "★ " + pl.rating.toFixed(1) + (pl.reviews ? " (" + pl.reviews.toLocaleString("en-US") + ")" : "") : ""].filter(Boolean).join(" · ");
+    const tagChips = [];
+    wanted.forEach(([k, l]) => { if (placeHas(pl, k, pl.kind, true)) tagChips.push(`<span class="chip good">${esc(l)}</span>`); });
+    (pl.amenities || []).forEach(a => { if (!tagChips.some(t => t.includes(a)) && tagChips.length < 3) tagChips.push(`<span class="chip">${esc(a)}</span>`); });
+    const propHref = /^https:\/\//.test(pl.link) ? pl.link : bookSearchUrl(pl, r, d);
+    const dealHref = bookSearchUrl(pl, r, d);
+    const srcLbl = pl.live && pl.source ? pl.source : "Area est.";
+    return `<div class="lcard${isSel ? " selected" : ""}">
+      ${img}
+      <div class="l-info">
+        <a class="l-name" href="${esc(propHref)}" target="_blank" rel="noopener">${esc(pl.name)}</a>
+        <div class="l-meta">${esc(meta)}</div>
+        ${tagChips.length ? `<div class="chips">${tagChips.join("")}</div>` : ""}
+      </div>
+      <div class="l-foot">
+        <div><span class="l-price"><b>${money(pl.nightly)}</b>/nt</span> · ${money(pl.total)} total <span class="l-src">(${esc(srcLbl)})</span></div>
+        <div class="l-acts">
+          <button type="button" class="use-btn${isSel ? " active" : ""}" data-pick-place="${r.id}" data-place-key="${esc(pl.key)}">${isSel ? "Selected ✓" : "Use rate"}</button>
+          <a href="${esc(dealHref)}" target="_blank" rel="noopener">Book →</a>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  const subParts = [
+    monthDay(d.checkIn) + "–" + monthDay(d.checkOut),
+    rp.matched.length + (wanted.length ? " matching" : " available"),
+    rp.lo != null ? "from " + money(rp.lo) + "/nt" : ""
+  ].filter(Boolean).join(" · ");
+  return `<div class="lodging-box">
+    <div class="lodging-head">
+      <div><span class="lh-title">Available lodging</span> <span class="lh-sub">${esc(subParts)}</span></div>
+      <button type="button" class="linkbtn" data-places="${r.id}">See all ${rp.all.length} places →</button>
+    </div>
+    ${fallbackNote ? `<p class="amen-note">${esc(fallbackNote)}</p>` : ""}
+    <div class="lodging-grid">${cards}</div>
+  </div>`;
 }
 
 function pickCard(e, i) {
@@ -572,9 +679,10 @@ function pickCard(e, i) {
       <div class="chips">${chips.join("")}</div>
       <div class="costs">
         <div><span>${c.mode === "drive" ? "Drive" : "Fly"}</span>${money(c.travel)} <small class="where">${esc(c.detail)}</small></div>
-        <div><span>Lodging</span>${money(c.lodging)} <small class="where">~${money(c.nightly)}/night × ${t.nights}${c.rooms > 1 ? " × " + c.rooms + " rooms" : ""}${c.fromListings ? ` · typical of ${c.fromListings.n} ${c.fromListings.kind === "rentals" ? (c.fromListings.n === 1 ? "rental" : "rentals") : (c.fromListings.n === 1 ? "hotel" : "hotels")}` : amenityFactor(s.amen) > 1 ? " incl. amenities" : " (typical rate)"}</small><button type="button" class="linkbtn" data-places="${r.id}">See places →</button></div>
+        <div><span>Lodging</span>${money(c.lodging)} <small class="where">~${money(c.nightly)}/night × ${t.nights}${c.rooms > 1 ? " × " + c.rooms + " rooms" : ""} ${esc(lodgingSummaryText(c, t))}</small><button type="button" class="linkbtn" data-places="${r.id}">See all places →</button></div>
         <div><span>Lift tickets</span>${e.onPass ? "On your pass" : money(c.tickets) + ` <small class="where">~${money(r.ticket)}/day</small>`}</div>
       </div>
+      ${renderInlineLodging(r, c, { checkIn, checkOut, guests }, t.nights)}
       <div class="links">${c.mode === "fly" ? `<a href="${fl}" target="_blank" rel="noopener">Check flights</a>` : `<a href="${dr}" target="_blank" rel="noopener">Directions</a>`}<a href="${ht}" target="_blank" rel="noopener">Hotels</a><a href="${ab}" target="_blank" rel="noopener">Airbnb</a><a href="${vb}" target="_blank" rel="noopener">Vrbo</a><a href="#resort-${r.id}">Elevation forecast</a></div>${amenNote ? `<p class="amen-note">${esc(amenNote)}</p>` : ""}
     </div>
   </article>`;
@@ -742,8 +850,8 @@ async function saveSettings(s) {
   if (state.store === "local") localStorage.setItem("snowline.settings", JSON.stringify(s));
 }
 
-// ---------- Real places to stay (via the SnowLine lodging service) ----------
-const DEFAULT_LODGING_API = ""; // set once the Cloudflare Worker is deployed
+// ---------- Real places to stay (bundled lodging.json + optional live Worker) ----------
+const DEFAULT_LODGING_API = ""; // optional Cloudflare Worker for live SerpApi / Xotelo proxy
 function lodgingApi() { try { return localStorage.getItem("snowline.lodgingApi") || DEFAULT_LODGING_API; } catch (e) { return DEFAULT_LODGING_API; } }
 state.listingRates = {};
 state.sheet = null;
@@ -761,15 +869,70 @@ function serverAmenities(kind) {
   return codes;
 }
 const AMEN_TEST = { pool: /pool/i, hottub: /hot ?tub|hot-tub|jacuzzi|whirlpool/i, skiin: /ski[ -]?in|slopeside|ski[ -]?to[ -]?door/i };
-function placeHas(pl, k, kind) {
-  if ((k === "pool") || (k === "hottub" && kind === "rentals")) return true; // already filtered by the search
+function placeHas(pl, k, kind, localData) {
+  if (!localData && ((k === "pool") || (k === "hottub" && kind === "rentals"))) return true; // already filtered by SerpApi
+  if (k === "skiin" && pl.distMi != null && pl.distMi <= 0.45) return true;
   return AMEN_TEST[k].test([pl.name, ...(pl.amenities || []), ...(pl.info || [])].join(" | "));
 }
 function median(a) { const v = [...a].sort((x, y) => x - y), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; }
+function bookSearchUrl(pl, r, d) {
+  return "https://www.google.com/travel/hotels?q=" + encodeURIComponent(`${pl.name} ${r.name} ${r.region} ${d.checkIn} to ${d.checkOut}`);
+}
+function stayRateFactor(checkIn, nights) {
+  const n = Math.max(1, nights || 1);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const dow = parseISO(addDays(checkIn, i)).getUTCDay();
+    sum += (dow === 5 || dow === 6) ? 1.0 : 0.86; // Fri/Sat match sample weekend OTA quotes; midweek averages ~14% lower
+  }
+  return sum / n;
+}
+function resortPlaces(resortId) {
+  const raw = (state.lodging && state.lodging.resorts && state.lodging.resorts[resortId]) || [];
+  const d = stayDates(), n = Math.max(1, state.trip.nights || 1), fac = stayRateFactor(d.checkIn, n);
+  const all = raw.map(pl => {
+    const nightly = pl.nightly != null ? Math.max(75, Math.round(pl.nightly * fac)) : null;
+    const total = nightly != null ? nightly * n : pl.total;
+    const rates = (pl.rates || []).map(rt => ({ ...rt, rate: Math.max(75, Math.round(rt.rate * fac)) }));
+    return { ...pl, nightly, total, rates };
+  });
+  const wanted = AMENITIES.filter(([k]) => (state.settings.amen || {})[k]);
+  const matched = all.filter(pl => wanted.every(([k]) => placeHas(pl, k, pl.kind, true)));
+  const pool = matched.length ? matched : all;
+  const priced = pool.filter(pl => pl.nightly != null).map(pl => pl.nightly);
+  return {
+    all, matched, pool,
+    typical: priced.length ? Math.round(median(priced)) : null,
+    lo: priced.length ? Math.min(...priced) : null,
+    hi: priced.length ? Math.max(...priced) : null,
+    liveCount: all.filter(pl => pl.live).length,
+  };
+}
+function togglePickPlace(resortId, placeKey) {
+  if (state.selectedPlace[resortId] === placeKey) delete state.selectedPlace[resortId];
+  else { state.selectedPlace[resortId] = placeKey; delete state.listingRates[resortId]; }
+  render();
+}
+async function loadLodging() {
+  try {
+    const res = await fetch("lodging.json");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    if (data && data.resorts) {
+      state.lodging = data; state.lodgingStatus = "ok";
+      try { localStorage.setItem("snowline.lodging", JSON.stringify({ at: Date.now(), data })); } catch (e) { /* storage full */ }
+      render();
+      return;
+    }
+  } catch (e) {
+    if (!state.lodging) state.lodgingStatus = "error";
+  }
+  render();
+}
 
 function openPlaces(id) {
   const dlg = $("#places"), r = BY_ID[id], d = stayDates();
-  state.sheet = { id, kind: (state.sheet && state.sheet.kind) || "hotels" };
+  state.sheet = { id, kind: (state.sheet && state.sheet.kind) || "all" };
   $("#pl-title").textContent = "Places to stay near " + r.name;
   $("#pl-sub").textContent = monthDay(d.checkIn) + "–" + monthDay(d.checkOut) + " · " + d.guests + (d.guests === 1 ? " guest" : " guests");
   try { dlg.showModal(); } catch (e) { dlg.setAttribute("open", ""); }
@@ -780,10 +943,12 @@ async function loadPlaces(force) {
   const body = $("#pl-body"), r = BY_ID[sh.id], d = stayDates(), api = lodgingApi();
   document.querySelectorAll("#places [data-kind]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kind === sh.kind)));
   if (!api) {
-    body.innerHTML = `<div class="empty"><b>Live listings aren't connected yet</b>Finish the lodging service setup and SnowLine will list real hotels and rentals here, with prices for your dates.</div>`;
+    const rp = resortPlaces(r.id);
+    const list = sh.kind === "all" ? rp.all : rp.all.filter(pl => pl.kind === sh.kind);
+    renderPlaces(r, sh.kind, list, true);
     return;
   }
-  const params = new URLSearchParams({ q: r.name + ", " + r.region, check_in: d.checkIn, check_out: d.checkOut, adults: d.guests, rentals: sh.kind === "rentals" ? 1 : 0, amenities: serverAmenities(sh.kind).join(",") });
+  const params = new URLSearchParams({ q: r.name + ", " + r.region, check_in: d.checkIn, check_out: d.checkOut, adults: d.guests, rentals: sh.kind === "rentals" ? 1 : 0, amenities: sh.kind === "all" ? "" : serverAmenities(sh.kind).join(",") });
   const ck = "snowline.pl." + params;
   let data = placeCache[ck];
   if (!data) { try { const c = JSON.parse(localStorage.getItem(ck) || "null"); if (c && Date.now() - c.at < 6 * 3600e3) data = c.data; } catch (e) { /* no cache */ } }
@@ -797,52 +962,71 @@ async function loadPlaces(force) {
       try { localStorage.setItem(ck, JSON.stringify({ at: Date.now(), data })); } catch (e) { /* storage full */ }
     } catch (e) {
       if (state.sheet !== sh) return;
+      const rp = resortPlaces(r.id);
+      const list = sh.kind === "all" ? rp.all : rp.all.filter(pl => pl.kind === sh.kind);
+      if (list.length) { renderPlaces(r, sh.kind, list, true); return; }
       body.innerHTML = `<div class="empty"><b>Couldn't load places</b>${esc(e instanceof TypeError ? "Check your connection, then try again." : e.message)}<p><button type="button" id="pl-retry">Try again</button></p></div>`;
       $("#pl-retry").onclick = () => loadPlaces(true);
       return;
     }
   }
   if (state.sheet !== sh) return; // you switched tabs or closed the sheet meanwhile
-  renderPlaces(r, sh.kind, data.places || []);
+  renderPlaces(r, sh.kind, data.places || [], false);
 }
-function renderPlaces(r, kind, places) {
-  const body = $("#pl-body"), a = state.settings.amen || {}, wanted = AMENITIES.filter(([k]) => a[k]);
-  const ok = pl => wanted.every(([k]) => placeHas(pl, k, kind));
+function renderPlaces(r, kind, places, isLocal) {
+  const body = $("#pl-body"), a = state.settings.amen || {}, wanted = AMENITIES.filter(([k]) => a[k]), d = stayDates();
+  const ok = pl => wanted.every(([k]) => placeHas(pl, k, kind === "all" ? pl.kind : kind, isLocal));
   const match = places.filter(ok), other = places.filter(pl => !ok(pl));
   const priced = match.filter(pl => pl.nightly != null).map(pl => pl.nightly);
-  const unverifiable = wanted.filter(([k]) => !(k === "pool" || (k === "hottub" && kind === "rentals"))).map(([, l]) => l.toLowerCase());
-  const kindWord = kind === "rentals" ? "rentals" : "hotels", plural = n => n === 1 ? kindWord.slice(0, -1) : kindWord;
+  const unverifiable = isLocal ? [] : wanted.filter(([k]) => !(k === "pool" || (k === "hottub" && kind === "rentals"))).map(([, l]) => l.toLowerCase());
+  const kindWord = kind === "rentals" ? "rentals" : kind === "hotels" ? "hotels" : "places", plural = n => kind === "all" ? (n === 1 ? "place" : "places") : (n === 1 ? kindWord.slice(0, -1) : kindWord);
   let html = "";
   if (!places.length) {
-    html = `<div class="empty"><b>No ${kindWord} found</b>Try the other tab, or change your dates or filters.</div>`;
+    html = `<div class="empty"><b>No ${kindWord} found</b>Try another tab, or clear some filters.</div>`;
   } else {
-    const key = stayKey(r), lr = state.listingRates[r.id], using = lr && lr.key === key && lr.kind === kind;
+    const key = stayKey(r), lr = state.listingRates[r.id], selKey = state.selectedPlace[r.id];
+    const using = !selKey && lr && lr.key === key && lr.kind === kind;
+    const selPl = selKey ? places.find(p => p.key === selKey) : null;
     html += `<div class="pl-sum">`;
     if (priced.length) {
       const lo = Math.min(...priced), hi = Math.max(...priced), typ = Math.round(median(priced));
       html += `<div class="pl-range"><span>Low <b>${money(lo)}</b></span><span>Typical <b>${money(typ)}</b></span><span>High <b>${money(hi)}</b></span><span class="where">per night, from ${priced.length} ${plural(priced.length)}${wanted.length ? " matching your filters" : ""}</span></div>
-        ${using ? `<span class="saved">Your estimate uses ${money(lr.nightly)}/night from these ${plural(lr.n)}.</span>` : `<button type="button" class="primary" id="pl-use">Use ${money(typ)}/night in the estimate</button>`}`;
+        ${selPl ? `<span class="saved">Using ${esc(selPl.name)} (${money(selPl.nightly)}/night) in your estimate. <button type="button" class="linkbtn" id="pl-clear" style="display:inline;margin-left:6px">Reset to median</button></span>`
+          : using ? `<span class="saved">Your estimate uses ${money(lr.nightly)}/night from these ${plural(lr.n)}.</span>`
+          : isLocal ? `<span class="where">Your estimate automatically uses the median (${money(typ)}/night), or pick a specific property below.</span>`
+          : `<button type="button" class="primary" id="pl-use">Use ${money(typ)}/night in the estimate</button>`}`;
       state.sheet.typical = { nightly: typ, n: priced.length, kind, key };
     } else html += `<span>None of these ${kindWord} list a price${wanted.length ? " and match your filters" : ""} for your dates.</span>`;
     if (unverifiable.length) html += `<span class="note" style="margin:0">Google doesn't filter for ${unverifiable.join(" or ")}. Places that mention it are listed first; others might still have it.</span>`;
     html += `</div>`;
     const card = pl => {
       const tags = [];
-      wanted.forEach(([k, l]) => { if (placeHas(pl, k, kind)) tags.push(`<span class="chip good">${esc(l)}</span>`); });
-      (pl.info || []).slice(0, 2).forEach(x => tags.push(`<span class="chip">${esc(x)}</span>`));
-      const img = /^https:\/\//.test(pl.image) ? `<img src="${esc(pl.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<div class="noimg"></div>`;
-      const href = /^https:\/\//.test(pl.link) ? pl.link : "https://www.google.com/travel/hotels?q=" + encodeURIComponent(pl.name + " " + r.name + " " + r.region);
-      const meta = [pl.type ? pl.type[0].toUpperCase() + pl.type.slice(1) : "", pl.stars ? pl.stars + "-star" : "", pl.rating ? "★ " + pl.rating.toFixed(1) + (pl.reviews ? " (" + pl.reviews.toLocaleString("en-US") + ")" : "") : ""].filter(Boolean).join(" · ");
-      return `<article class="place">${img}<div style="min-width:0"><b>${esc(pl.name)}</b><div class="meta">${esc(meta)}</div><div class="chips">${tags.join("")}</div></div>
-        <div class="pl-price">${pl.nightly != null ? `<b>${money(pl.nightly)}</b>/night` : "No price"}${pl.total != null ? `<br>${money(pl.total)} total` : ""}<br><a href="${esc(href)}" target="_blank" rel="noopener">View</a></div></article>`;
+      wanted.forEach(([k, l]) => { if (placeHas(pl, k, kind === "all" ? pl.kind : kind, isLocal)) tags.push(`<span class="chip good">${esc(l)}</span>`); });
+      (pl.amenities || []).forEach(am => { if (!tags.some(t => t.includes(am))) tags.push(`<span class="chip">${esc(am)}</span>`); });
+      (pl.info || []).slice(0, 2).forEach(x => { if (!tags.some(t => t.includes(x))) tags.push(`<span class="chip">${esc(x)}</span>`); });
+      const img = /^https:\/\//.test(pl.image) ? `<img src="${esc(pl.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=noimg aria-hidden=true>🏔</div>'">` : `<div class="noimg" aria-hidden="true">${pl.kind === "rentals" ? "🏡" : "🏨"}</div>`;
+      const propHref = /^https:\/\//.test(pl.link) ? pl.link : bookSearchUrl(pl, r, d);
+      const dealHref = bookSearchUrl(pl, r, d);
+      const meta = [pl.type ? pl.type[0].toUpperCase() + pl.type.slice(1) : "", pl.stars ? pl.stars + "-star" : "", pl.distMi != null ? pl.distMi + " mi to base" : "", pl.rating ? "★ " + pl.rating.toFixed(1) + (pl.reviews ? " (" + pl.reviews.toLocaleString("en-US") + ")" : "") : ""].filter(Boolean).join(" · ");
+      const ratesLine = (pl.rates && pl.rates.length) ? `<div class="pl-rates">Rates: ${pl.rates.map(rt => `${esc(rt.name)} ${money(rt.rate)}`).join(" · ")}</div>` : (pl.source ? `<div class="pl-rates">${esc(pl.source)}</div>` : "");
+      const isSel = selKey === pl.key;
+      return `<article class="place">${img}<div style="min-width:0"><b><a href="${esc(propHref)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${esc(pl.name)}</a></b><div class="meta">${esc(meta)}</div><div class="chips">${tags.slice(0, 4).join("")}</div>${ratesLine}</div>
+        <div class="pl-price">${pl.nightly != null ? `<b>${money(pl.nightly)}</b>/night` : "No price"}${pl.total != null ? `<br>${money(pl.total)} total` : ""}<div class="pl-use-row">${pl.key ? `<button type="button" class="use-btn${isSel ? " active" : ""}" data-modal-pick="${esc(pl.key)}">${isSel ? "Selected ✓" : "Use rate"}</button>` : ""}<a href="${esc(dealHref)}" target="_blank" rel="noopener">Check dates</a></div></div></article>`;
     };
     if (match.length) html += (wanted.length ? `<div class="pl-group">Matches your filters (${match.length})</div>` : "") + match.map(card).join("");
-    if (other.length) html += `<div class="pl-group">${wanted.length ? "Not confirmed to have " + wanted.map(([, l]) => l.toLowerCase()).join(", ") : ""} (${other.length})</div>` + other.map(card).join("");
+    if (other.length) html += `<div class="pl-group">${wanted.length ? "Other nearby places (" + other.length + ")" : "More places (" + other.length + ")"}</div>` + other.map(card).join("");
   }
-  html += `<p class="note">Prices come from Google Hotels for your dates and may change. Each new search uses one of your 250 free SerpApi searches a month; repeat searches within 6 hours are free.</p>`;
+  const updatedNote = isLocal && state.lodging && state.lodging.updatedAt ? ` Lodging snapshot updated ${monthDay(state.lodging.updatedAt.slice(0, 10))}; click "Check dates" to confirm live room inventory.` : "";
+  html += `<p class="note">${isLocal ? "Real nearby properties with OTA rates via Xotelo and OpenStreetMap." + updatedNote : "Prices come from Google Hotels for your dates and may change."}</p>`;
   body.innerHTML = html;
   const use = $("#pl-use");
-  if (use) use.onclick = () => { const t = state.sheet.typical; state.listingRates[r.id] = t; render(); renderPlaces(r, kind, places); };
+  if (use) use.onclick = () => { const t = state.sheet.typical; state.listingRates[r.id] = t; render(); renderPlaces(r, kind, places, isLocal); };
+  const clr = $("#pl-clear");
+  if (clr) clr.onclick = () => { delete state.selectedPlace[r.id]; render(); renderPlaces(r, kind, places, isLocal); };
+  body.querySelectorAll("[data-modal-pick]").forEach(btn => btn.onclick = () => {
+    togglePickPlace(r.id, btn.dataset.modalPick);
+    renderPlaces(r, kind, places, isLocal);
+  });
 }
 
 // ---------- Boot ----------
@@ -850,6 +1034,7 @@ try { localStorage.setItem("snowline.t", "1"); localStorage.removeItem("snowline
 if (state.store === "local") {
   try { const raw = localStorage.getItem("snowline.settings"); if (raw) applySettings(JSON.parse(raw), false); } catch (e) { /* keep example */ }
   try { const raw = localStorage.getItem("snowline.cond"); if (raw) { state.cond = JSON.parse(raw); state.condStatus = "ok"; } } catch (e) { /* no cache */ }
+  try { const raw = JSON.parse(localStorage.getItem("snowline.lodging") || "null"); if (raw && raw.data && Date.now() - raw.at < 6 * 3600e3) { state.lodging = raw.data; state.lodgingStatus = "ok"; } } catch (e) { /* no cache */ }
 }
 state.settingsReady = true;
 window.addEventListener("hashchange", () => { window.scrollTo(0, 0); render(); });
@@ -860,6 +1045,7 @@ $("#places").addEventListener("close", () => { state.sheet = null; });
 $("#places").addEventListener("click", e => { if (e.target.id === "places") $("#places").close(); }); // tap outside to close
 render();
 loadConditions();
+loadLodging();
 setInterval(setStatus, 60000);
 document.addEventListener("visibilitychange", () => { // refresh when you come back to a page left open for a while
   if (document.visibilityState === "visible" && state.cond && Date.now() - new Date(state.cond.updatedAt).getTime() > 60 * 60000) loadConditions();

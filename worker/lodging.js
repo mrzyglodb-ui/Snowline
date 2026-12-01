@@ -28,7 +28,6 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     if (request.method !== "GET") return reply({ error: "Use GET." }, 405);
     if (!ALLOWED_ORIGINS.includes(origin)) return reply({ error: "This service only answers the SnowLine app." }, 403);
-    if (!env.SERPAPI_KEY) return reply({ error: "The SERPAPI_KEY secret isn't set on this Worker." }, 500);
 
     const u = new URL(request.url), p = u.searchParams;
     const q = (p.get("q") || "").trim().slice(0, 120);
@@ -36,43 +35,72 @@ export default {
     const adults = Math.min(12, Math.max(1, parseInt(p.get("adults") || "2", 10) || 2));
     const rentals = p.get("rentals") === "1";
     const amenities = (p.get("amenities") || "").replace(/[^0-9,]/g, "").slice(0, 40);
+    const locationKey = (p.get("location_key") || "").replace(/[^g0-9,]/g, "").slice(0, 20);
     const date = /^\d{4}-\d{2}-\d{2}$/;
-    if (!q || !date.test(checkIn) || !date.test(checkOut) || checkOut <= checkIn) return reply({ error: "Missing or invalid place or dates." }, 400);
+    if ((!q && !locationKey) || !date.test(checkIn) || !date.test(checkOut) || checkOut <= checkIn) return reply({ error: "Missing or invalid place or dates." }, 400);
 
     // Serve repeat searches from Cloudflare's cache
-    const cacheKey = new Request(`https://snowline-cache/?${new URLSearchParams({ q, checkIn, checkOut, adults, rentals, amenities })}`);
+    const cacheKey = new Request(`https://snowline-cache/?${new URLSearchParams({ q, locationKey, checkIn, checkOut, adults, rentals, amenities })}`);
     const cache = caches.default;
     const hit = await cache.match(cacheKey);
     if (hit) { const body = await hit.json(); return reply({ ...body, cached: true }); }
 
-    const sp = new URLSearchParams({
-      engine: "google_hotels", q, check_in_date: checkIn, check_out_date: checkOut,
-      adults: String(adults), currency: "USD", gl: "us", hl: "en", api_key: env.SERPAPI_KEY,
-    });
-    if (rentals) sp.set("vacation_rentals", "true");
-    if (amenities) sp.set("amenities", amenities);
-
-    let data;
-    try {
-      const res = await fetch("https://serpapi.com/search.json?" + sp);
-      data = await res.json();
-      if (!res.ok || data.error) return reply({ error: "Lodging search failed: " + (data.error || "HTTP " + res.status) }, 502);
-    } catch (e) {
-      return reply({ error: "Couldn't reach the lodging search service." }, 502);
-    }
-
     const num = v => (typeof v === "number" && isFinite(v) ? v : null);
-    const places = (data.properties || []).map(x => ({
-      name: x.name || "",
-      type: x.type || "",
-      nightly: num(x.rate_per_night && x.rate_per_night.extracted_lowest),
-      total: num(x.total_rate && x.total_rate.extracted_lowest),
-      rating: num(x.overall_rating), reviews: num(x.reviews), stars: num(x.extracted_hotel_class),
-      amenities: (x.amenities || []).slice(0, 40), info: (x.essential_info || []).slice(0, 6),
-      image: (x.images && x.images[0] && x.images[0].thumbnail) || "",
-      link: x.link || "", source: (x.prices && x.prices[0] && x.prices[0].source) || "",
-      lat: num(x.gps_coordinates && x.gps_coordinates.latitude), lon: num(x.gps_coordinates && x.gps_coordinates.longitude),
-    })).filter(x => x.name);
+    let places = [];
+
+    if (env.SERPAPI_KEY && q) {
+      const sp = new URLSearchParams({
+        engine: "google_hotels", q, check_in_date: checkIn, check_out_date: checkOut,
+        adults: String(adults), currency: "USD", gl: "us", hl: "en", api_key: env.SERPAPI_KEY,
+      });
+      if (rentals) sp.set("vacation_rentals", "true");
+      if (amenities) sp.set("amenities", amenities);
+
+      let data;
+      try {
+        const res = await fetch("https://serpapi.com/search.json?" + sp);
+        data = await res.json();
+        if (!res.ok || data.error) return reply({ error: "Lodging search failed: " + (data.error || "HTTP " + res.status) }, 502);
+      } catch (e) {
+        return reply({ error: "Couldn't reach the lodging search service." }, 502);
+      }
+      places = (data.properties || []).map(x => ({
+        name: x.name || "",
+        type: x.type || "",
+        nightly: num(x.rate_per_night && x.rate_per_night.extracted_lowest),
+        total: num(x.total_rate && x.total_rate.extracted_lowest),
+        rating: num(x.overall_rating), reviews: num(x.reviews), stars: num(x.extracted_hotel_class),
+        amenities: (x.amenities || []).slice(0, 40), info: (x.essential_info || []).slice(0, 6),
+        image: (x.images && x.images[0] && x.images[0].thumbnail) || "",
+        link: x.link || "", source: (x.prices && x.prices[0] && x.prices[0].source) || "",
+        lat: num(x.gps_coordinates && x.gps_coordinates.latitude), lon: num(x.gps_coordinates && x.gps_coordinates.longitude),
+      })).filter(x => x.name);
+    } else if (locationKey) {
+      // Zero-key fallback using Xotelo's public API when SERPAPI_KEY is not configured
+      const nights = Math.max(1, Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86400000));
+      const listRes = await fetch(`https://data.xotelo.com/api/list?location_key=${encodeURIComponent(locationKey)}&offset=0&limit=15&sort=best_value`);
+      const listJson = await listRes.json().catch(() => ({}));
+      const raw = (listJson.result && listJson.result.list) || [];
+      places = await Promise.all(raw.slice(0, 12).map(async x => {
+        let rates = [];
+        try {
+          const rRes = await fetch(`https://data.xotelo.com/api/rates?hotel_key=${encodeURIComponent(x.key)}&chk_in=${checkIn}&chk_out=${checkOut}&adults=${adults}&rooms=1&currency=USD`);
+          const rJson = await rRes.json().catch(() => ({}));
+          rates = ((rJson.result && rJson.result.rates) || []).filter(rt => typeof rt.rate === "number").sort((a, b) => a.rate - b.rate);
+        } catch (e) { /* skip */ }
+        const nightly = rates.length ? Math.round(rates[0].rate) : null;
+        return {
+          name: x.name || "", key: x.key || "", type: x.accommodation_type || "Hotel",
+          nightly, total: nightly != null ? nightly * nights : null,
+          rating: num(x.review_summary && x.review_summary.rating), reviews: num(x.review_summary && x.review_summary.count),
+          amenities: [...(x.merchandising_labels || []), ...(x.mentions || [])], info: [x.accommodation_type || ""].filter(Boolean),
+          image: x.image || "", link: x.url || "", source: rates.length ? (rates[0].name || rates[0].code || "") : "",
+          lat: num(x.geo && x.geo.latitude), lon: num(x.geo && x.geo.longitude),
+        };
+      }));
+    } else {
+      return reply({ error: "Pass location_key or configure SERPAPI_KEY." }, 400);
+    }
 
     const body = { places, fetchedAt: new Date().toISOString() };
     ctx.waitUntil(cache.put(cacheKey, new Response(JSON.stringify(body), { headers: { "Cache-Control": `max-age=${CACHE_SECONDS}` } })));
