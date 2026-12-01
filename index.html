@@ -253,6 +253,8 @@ function snowLevel(v) { if (v == null || v < 0.5) return 0; if (v < 2) return 1;
 // ---------- State ----------
 const EXAMPLE = { city: "Denver, CO", lat: 39.74, lon: -104.99, airport: "DEN", pass: "ikon", party: 2, rooms: 1, mpg: 28, gas: 3.4, maxDrive: 5, fly: true, days: 2, nights: 2, weight: 35, includeOff: false, amen: { pool: false, hottub: false, skiin: false } };
 const AMENITIES = [["pool", "Pool"], ["hottub", "Hot tub"], ["skiin", "Ski-in/ski-out"]];
+// Rough lodging premiums for the amenities you require: ski-in/ski-out adds ~50%, a pool or hot tub ~10%.
+function amenityFactor(a) { a = a || {}; return 1 + (a.skiin ? 0.5 : 0) + (a.pool || a.hottub ? 0.1 : 0); }
 const state = { settings: { ...EXAMPLE }, isExample: true, settingsReady: false, userId: null, store: "none", cond: null, condStatus: "loading", trip: { start: nextSaturday(), days: EXAMPLE.days, nights: EXAMPLE.nights }, filter: "mine", query: "", showAll: false };
 let db = null;
 const SNOTEL = {"vail":[["842:CO:SNTL","Vail Mountain",10290,2.5],["1041:CO:SNTL","Beaver Ck Village",8530,13.4]],"breck":[["415:CO:SNTL","Copper Mountain",10500,9.1],["531:CO:SNTL","Hoosier Pass",11600,13.3]],"keystone":[["505:CO:SNTL","Grizzly Peak",11110,7.6],["602:CO:SNTL","Loveland Basin",11410,8.1]],"beaver":[["1041:CO:SNTL","Beaver Ck Village",8530,0.8],["1040:CO:SNTL","Mccoy Park",9500,2.4]],"cb":[["380:CO:SNTL","Butte",10190,1.2],["737:CO:SNTL","Schofield Pass",10640,14.7]],"telluride":[["1344:CO:SNTL","Alta Lakes",11290,6.1],["713:CO:SNTL","Red Mountain Pass",11060,10.0]],"parkcity":[["814:UT:SNTL","Thaynes Canyon",9260,3.8],["366:UT:SNTL","Brighton",8790,8.5]],"heavenly":[["518:CA:SNTL","Heavenly Valley",8540,2.4],["508:CA:SNTL","Hagans Meadow",7740,9.3]],"stevens":[["791:WA:SNTL","Stevens Pass",3940,0.3],["1338:WA:SNTL","Icicle Creek",4550,22.8]],"aspen":[["669:CO:SNTL","North Lost Trail",9190,22.2],["737:CO:SNTL","Schofield Pass",10640,23.2]],"jackson":[["689:WY:SNTL","Phillips Bench",8170,10.4],["1082:WY:SNTL","Grand Targhee",9260,22.8]],"bigsky":[["590:MT:SNTL","Lone Mountain",8820,2.4]],"alta":[["1308:UT:SNTL","Atwater",8750,0.3],["766:UT:SNTL","Snowbird",9170,2.7]],"snowbird":[["766:UT:SNTL","Snowbird",9170,1.6],["1308:UT:SNTL","Atwater",8750,1.8]],"steamboat":[["457:CO:SNTL","Dry Lake",8240,8.7],["709:CO:SNTL","Rabbit Ears",9390,11.3]],"winterpark":[["1186:CO:SNTL","Fool Creek",11130,9.2],["335:CO:SNTL","Berthoud Summit",11300,9.3]],"copper":[["415:CO:SNTL","Copper Mountain",10500,2.4],["485:CO:SNTL","Fremont Pass",11310,14.2]],"abasin":[["505:CO:SNTL","Grizzly Peak",11110,0.5],["602:CO:SNTL","Loveland Basin",11410,4.4]],"palisades":[["784:CA:SNTL","Palisades Tahoe",8010,2.7],["848:CA:SNTL","Ward Creek #3",6750,7.0]],"taos":[["1168:NM:SNTL","Taos Powderhorn",11020,1.6],["1307:NM:SNTL","Taos Pueblo",10990,10.5]],"sunvalley":[["895:ID:SNTL","Chocolate Gulch",6310,9.8],["601:ID:SNTL","Lost-Wood Divide",7870,19.5]],"crystal":[["642:WA:SNTL","Morse Lake",5400,3.0],["1085:WA:SNTL","Cayuse Pass",5260,6.9]],"mission":[["841:WA:SNTL","Upper Wheeler",4330,2.3],["507:WA:SNTL","Grouse Camp",5390,6.8]],"whitepass":[["863:WA:SNTL","White Pass E.S.",4440,0.9],["692:WA:SNTL","Pigtail Peak",5800,1.8]],"brundage":[["370:ID:SNTL","Brundage Reservoir",6280,4.6],["319:ID:SNTL","Bear Basin",5350,5.9]]}; // resortId -> [[stationTriplet, name, elevationFt, kmFromResort], ...]
@@ -399,7 +401,7 @@ function evaluate(r) {
 function tripCost(r, onPass) {
   const s = state.settings, t = state.trip, party = Math.max(1, s.party), rooms = Math.max(1, s.rooms || Math.ceil(party / 4));
   const gc = miles(s.lat, s.lon, r.lat, r.lon), roadMi = gc * 1.25, driveHrs = roadMi / 50;
-  const lodging = r.lodging * Math.max(0, t.nights) * rooms;
+  const nightly = r.lodging * amenityFactor(s.amen), lodging = nightly * Math.max(0, t.nights) * rooms;
   const tickets = onPass ? 0 : r.ticket * t.days * party;
   let mode, travel, detail;
   if (driveHrs <= s.maxDrive) {
@@ -413,7 +415,7 @@ function tripCost(r, onPass) {
     mode = "fly"; travel = fare * party + rental + (transferMi * 2 / 28) * s.gas;
     detail = "Fly " + s.airport + " → " + r.airport + " ~" + money(fare) + " pp + car";
   } else { mode = "none"; travel = Infinity; detail = Math.round(roadMi) + " mi, beyond your drive limit"; }
-  return { mode, travel, lodging, tickets, total: travel + lodging + tickets, detail, driveHrs, roadMi, rooms };
+  return { mode, travel, lodging, nightly, tickets, total: travel + lodging + tickets, detail, driveHrs, roadMi, rooms };
 }
 
 function picks() {
@@ -470,7 +472,7 @@ function renderPicks(app) {
     <div class="field"><label for="t-nights">Nights</label><input type="number" id="t-nights" min="0" max="14" value="${t.nights}"></div>
     <div class="field"><label for="t-weight">Rank by</label><input type="range" id="t-weight" min="0" max="100" step="5" value="${s.weight}" aria-describedby="t-weight-ends"><div class="slider-ends" id="t-weight-ends"><span>Best snow</span><span>Best value</span></div></div>
     <label class="check" for="t-off"><input type="checkbox" id="t-off" ${s.includeOff ? "checked" : ""} ${s.pass === "none" ? "disabled" : ""}> Include resorts not on my pass</label>
-    <fieldset class="amen"><legend>Lodging must have</legend>${AMENITIES.map(([k, l]) => `<label class="check" for="a-${k}"><input type="checkbox" id="a-${k}" data-amen="${k}" ${s.amen && s.amen[k] ? "checked" : ""}> ${l}</label>`).join("")}</fieldset>
+    <fieldset class="amen"><legend>Lodging must have</legend><p class="amen-note" style="width:100%">SnowLine can't see individual rentals. These raise the lodging estimate and are added to your Airbnb and Hotels searches.</p>${AMENITIES.map(([k, l]) => `<label class="check" for="a-${k}"><input type="checkbox" id="a-${k}" data-amen="${k}" ${s.amen && s.amen[k] ? "checked" : ""}> ${l}</label>`).join("")}</fieldset>
   </div>`;
   if (!state.cond) { app.innerHTML = html + condMissing(); bindTrip(); return; }
   // Powder alerts: next 72h at summit, on the user's pass
@@ -503,18 +505,20 @@ function pickCard(e, i) {
   if (e.rainBase >= 0.2) chips.push(`<span class="chip bad">Rain at base</span>`);
   if (e.covered < t.days) chips.push(`<span class="chip">Beyond forecast range</span>`);
   const fl = `https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${s.airport} to ${r.airport} on ${addDays(t.start, -1)} returning ${ret}`)}`;
-  const htWanted = AMENITIES.filter(([k]) => (s.amen || {})[k]).map(([, l]) => l.toLowerCase());
-  const ht = `https://www.google.com/travel/hotels?q=${encodeURIComponent(`lodging near ${r.name} ski resort ${r.region}` + (htWanted.length ? " with " + htWanted.join(", ") : ""))}`;
+  // Google Hotels reads amenities from the search text but applies only one; it has no ski-in/ski-out filter
+  const htWanted = [(s.amen || {}).pool && "pool", (s.amen || {}).hottub && "hot tub"].filter(Boolean);
+  const ht = `https://www.google.com/travel/hotels?q=${encodeURIComponent(`lodging near ${r.name} ski resort ${r.region}` + (htWanted.length ? " with " + htWanted.join(" and ") : ""))}`;
   // Stay dates: arrive the night before the first ski day, stay the number of nights in the trip
   const checkIn = addDays(t.start, -1), checkOut = addDays(checkIn, Math.max(1, t.nights)), place = `${r.name}, ${r.region}`, guests = Math.max(1, s.party);
   const amen = s.amen || {}, wanted = AMENITIES.filter(([k]) => amen[k]).map(([, l]) => l);
   const abq = new URLSearchParams({ checkin: checkIn, checkout: checkOut, adults: guests });
   if (amen.pool) abq.append("amenities[]", "7");     // Airbnb filter code: pool
   if (amen.hottub) abq.append("amenities[]", "25");  // Airbnb filter code: hot tub
+  if (amen.skiin) abq.append("amenities[]", "135");  // Airbnb filter code: ski-in/ski-out
   const ab = `https://www.airbnb.com/s/${encodeURIComponent(place)}/homes?` + abq;
   const amenNote = !wanted.length ? "" : [
-    (amen.pool || amen.hottub) ? "Airbnb link filters for " + ["pool", "hot tub"].filter((x, i) => [amen.pool, amen.hottub][i]).join(" and ") + "." : "",
-    amen.skiin ? "On Airbnb, turn on ski-in/ski-out in Filters." : "",
+    "Airbnb link filters for " + wanted.join(", ").toLowerCase() + ". If the Airbnb app opens without them, press and hold the link and open it in Safari.",
+    (amen.pool || amen.hottub) ? "Hotels applies one amenity; check its filters." : "",
     "On Vrbo, choose " + wanted.join(", ").toLowerCase() + " in Filters."
   ].filter(Boolean).join(" ");
   const vb = `https://www.vrbo.com/search?` + new URLSearchParams({ destination: place, startDate: checkIn, endDate: checkOut, adults: guests });
@@ -534,7 +538,7 @@ function pickCard(e, i) {
       <div class="chips">${chips.join("")}</div>
       <div class="costs">
         <div><span>${c.mode === "drive" ? "Drive" : "Fly"}</span>${money(c.travel)} <small class="where">${esc(c.detail)}</small></div>
-        <div><span>Lodging</span>${money(c.lodging)} <small class="where">~${money(r.lodging)}/night × ${t.nights}${c.rooms > 1 ? " × " + c.rooms + " rooms" : ""}</small></div>
+        <div><span>Lodging</span>${money(c.lodging)} <small class="where">~${money(c.nightly)}/night × ${t.nights}${amenityFactor(s.amen) > 1 ? " incl. amenities" : ""}${c.rooms > 1 ? " × " + c.rooms + " rooms" : ""}</small></div>
         <div><span>Lift tickets</span>${e.onPass ? "On your pass" : money(c.tickets) + ` <small class="where">~${money(r.ticket)}/day</small>`}</div>
       </div>
       <div class="links">${c.mode === "fly" ? `<a href="${fl}" target="_blank" rel="noopener">Check flights</a>` : `<a href="${dr}" target="_blank" rel="noopener">Directions</a>`}<a href="${ht}" target="_blank" rel="noopener">Hotels</a><a href="${ab}" target="_blank" rel="noopener">Airbnb</a><a href="${vb}" target="_blank" rel="noopener">Vrbo</a><a href="#resort-${r.id}">Elevation forecast</a></div>${amenNote ? `<p class="amen-note">${esc(amenNote)}</p>` : ""}
@@ -669,7 +673,7 @@ function renderPrefs(app) {
     <li><b>Snow score</b> (0–100): new summit snow from two days before arrival through your last day (up to 60 points), base depth (30), cold temperatures (10), minus points for strong gusts and rain at the base.</li>
     <li><b>Driving</b>: straight-line distance × 1.25 for roads, at about 50 mph in the mountains, plus round-trip fuel at your MPG.</li>
     <li><b>Flying</b>: fare estimated from distance (higher for small mountain airports), times your party, plus a rental car. Use "Check flights" for real fares.</li>
-    <li><b>Lodging and tickets</b>: typical nightly rates and window ticket prices per resort, in USD. Tickets are $0 when your pass covers the resort.</li>
+    <li><b>Lodging and tickets</b>: typical nightly rates and window ticket prices per resort, in USD. Requiring ski-in/ski-out adds about 50% to the lodging estimate, and a pool or hot tub about 10%. Tickets are $0 when your pass covers the resort.</li>
     <li><b>Data</b>: forecasts from Open-Meteo weather models, run at each resort's base, mid and summit elevation. Snowpack from USDA NRCS SNOTEL stations.</li></ul></div>`;
   const city = $("#p-city");
   city.onchange = () => { const c = CITIES.find(x => x[0] === city.value); $("#f-lat").hidden = $("#f-lon").hidden = !!c; if (c) { $("#p-lat").value = c[1]; $("#p-lon").value = c[2]; $("#p-airport").value = c[3]; } };
