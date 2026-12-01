@@ -14,6 +14,8 @@ Everything is in `index.html`, with no build step and no server. Each time you o
 
 Your settings (pass, home city, party size and so on) are saved only in your browser.
 
+**Places to stay:** tap **See places** on a trip pick to list real hotels and vacation rentals for your dates (Google Hotels via SerpApi). This needs the small lodging service in [`worker/`](worker/README.md).
+
 ## Estimates
 
 Flight, lodging and lift ticket costs are rough estimates for comparing resorts. Use the in-app links (Google Flights, Hotels, Airbnb, Vrbo) for real prices. Pass coverage is a best guess for the 2026–27 season. Check your tier's blackout dates.
