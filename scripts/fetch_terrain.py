@@ -168,10 +168,43 @@ def parse_resort(resort: dict) -> tuple[str, dict]:
                 if isinstance(pv, dict) and pv.get("name"):
                     props[str(pv["name"])] = pv.get("value")
 
-    lifts_open, lifts_total = parse_pair(html, "Lifts Open")
-    runs_open, runs_total = parse_pair(html, "Runs Open")
-    acres_open = parse_single_int(html, "Acres Open")
-    pct_open = parse_single_int(html, "Percent open")
+    # Parse Next.js RSC JSON payload first (unescape \" -> ")
+    unesc = html.replace('\\"', '"')
+    rsc_int = lambda val: int(val) if val and val != "null" else None
+
+    lifts_open = lifts_total = None
+    runs_open = pct_open = runs_total = None
+    acres_open = None
+
+    lm_rsc = re.search(r'"lifts":\{"open":(\d+|null),"total":(\d+|null)', unesc)
+    if lm_rsc:
+        lifts_open, lifts_total = rsc_int(lm_rsc.group(1)), rsc_int(lm_rsc.group(2))
+
+    rm_rsc = re.search(r'"runs":\{"open":(\d+|null),"openPercent":(\d+|null),"total":(\d+|null)', unesc)
+    if rm_rsc:
+        runs_open, pct_open, runs_total = rsc_int(rm_rsc.group(1)), rsc_int(rm_rsc.group(2)), rsc_int(rm_rsc.group(3))
+
+    am_rsc = re.search(r'"acres":\{"open":(\d+|null),"total":(\d+|null)', unesc)
+    if am_rsc:
+        acres_open = rsc_int(am_rsc.group(1))
+
+    # Fall back to HTML summary cards if RSC fields are missing
+    if lifts_open is None or lifts_total is None:
+        h_lo, h_lt = parse_pair(html, "Lifts Open")
+        if lifts_open is None:
+            lifts_open = h_lo
+        if lifts_total is None:
+            lifts_total = h_lt
+    if runs_open is None or runs_total is None:
+        h_ro, h_rt = parse_pair(html, "Runs Open")
+        if runs_open is None:
+            runs_open = h_ro
+        if runs_total is None:
+            runs_total = h_rt
+    if acres_open is None:
+        acres_open = parse_single_int(html, "Acres Open")
+    if pct_open is None:
+        pct_open = parse_single_int(html, "Percent open")
 
     # Fill missing counts from JSON-LD or fallback total counts in page summary
     if lifts_open is None and isinstance(props.get("Open lifts"), (int, float)):

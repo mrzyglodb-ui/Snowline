@@ -67,11 +67,24 @@ export default {
         try {
           const r = await fetch(reportUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
           const html = await r.text();
-          const [lo, lt] = pair(html, "Lifts Open"), [ro, rt] = pair(html, "Runs Open");
-          const ao = one(html, "Acres Open"), po = one(html, "Percent open");
+          const unesc = html.replace(/\\"/g, '"');
+          const rscInt = v => (v && v !== "null" ? +v : null);
+          const lm = unesc.match(/"lifts":\{"open":(\d+|null),"total":(\d+|null)/);
+          const rm = unesc.match(/"runs":\{"open":(\d+|null),"openPercent":(\d+|null),"total":(\d+|null)/);
+          const am = unesc.match(/"acres":\{"open":(\d+|null),"total":(\d+|null)/);
+          const [hLo, hLt] = pair(html, "Lifts Open"), [hRo, hRt] = pair(html, "Runs Open");
+          const hAo = one(html, "Acres Open"), hPo = one(html, "Percent open");
+          const ldLo = html.match(/"name":"Open lifts","value":(\d+)/);
+          const ldRo = html.match(/"name":"Open trails","value":(\d+)/);
           const stM = html.match(/"name":"Resort status","value":"([^"]+)"/);
           const opM = html.match(/"name":"Projected season opening date","value":"([^"]+)"/);
           const upM = html.match(/"name":"Last snow report update","value":"([^"]+)"/);
+          const lo = lm ? rscInt(lm[1]) : (hLo ?? (ldLo ? +ldLo[1] : null));
+          const lt = lm ? rscInt(lm[2]) : hLt;
+          const ro = rm ? rscInt(rm[1]) : (hRo ?? (ldRo ? +ldRo[1] : null));
+          const rt = rm ? rscInt(rm[3]) : hRt;
+          const ao = am ? rscInt(am[1]) : hAo;
+          const po = rm ? rscInt(rm[2]) : hPo;
           const liftsOpen = lo ?? 0, runsOpen = ro ?? 0;
           const status = (liftsOpen === 0 && runsOpen === 0) ? "Closed" : ((stM && stM[1]) || "Open");
           const percentOpen = po ?? (rt > 0 ? Math.round(100 * runsOpen / rt) : null);
